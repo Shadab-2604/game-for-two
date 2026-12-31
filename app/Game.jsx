@@ -27,7 +27,15 @@ import {
   Footprints,
 } from "lucide-react";
 import { api, upload } from "./client";
-import { videoId } from "../lib/video.mjs";
+import { videoId, positionAt, playbackUpdate } from "../lib/video.mjs";
+import {
+  unlockAudio,
+  playFireworksShow,
+  playApprove,
+  playEmote,
+  playTravel,
+  setMuted,
+} from "./sound";
 import { island } from "./island";
 import {
   centers,
@@ -178,6 +186,10 @@ export default function Game({ demo, initial, exit }) {
       else if (op === "song") {
         if (!videoId(d.song)) return notice("Enter a YouTube video link");
         next.song = d.song;
+        next.playback = null;
+      } else if (op === "playback") {
+        const pb = playbackUpdate(next, 0, d, at);
+        if (pb) next.playback = pb;
       } else next[op] = n;
       Object.assign(next, view(next, 0));
       set({ ...state, world: next });
@@ -305,11 +317,209 @@ export default function Game({ demo, initial, exit }) {
   const canIgnite = host && (p === 6 || w.flying);
   const canLead = host || !w.holdingHands;
   const video = videoId(w.song);
+  const synced = w.playback && w.playback.video === video ? w.playback : null;
   const [playing, play] = useState(null);
+  const [soundOff, setSoundOff] = useState(false);
   const movie = w.watching && video && playing === video;
+  const iframeRef = useRef(null);
+  const playerRef = useRef(null);
+  const playerReady = useRef(false);
+  const suppressSyncUntil = useRef(0);
+  const lastSeq = useRef(0);
+  const latestPlayback = useRef(synced);
+  latestPlayback.current = synced;
+  const prevSfx = useRef({
+    finale: w.finale,
+    hearts: w.hearts?.at,
+    place: w.place,
+    holding: w.holdingHands,
+    emotes: (w.emotes || []).map((e) => e?.at || 0),
+  });
+  useEffect(() => {
+    const unlock = () => unlockAudio();
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("keydown", unlock, { passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
+  useEffect(() => {
+    const prev = prevSfx.current;
+    const nowMs = Date.now() + offset.current;
+    if (w.finale && w.finale !== prev.finale && nowMs - w.finale < 6000)
+      playFireworksShow(6);
+    if (
+      w.hearts?.at &&
+      w.hearts.at !== prev.hearts &&
+      nowMs - w.hearts.at < 6000
+    )
+      playFireworksShow(4);
+    if (w.place !== prev.place) playTravel();
+    if (w.holdingHands && !prev.holding) playApprove();
+    (w.emotes || []).forEach((e, i) => {
+      if (e?.at && e.at !== prev.emotes[i] && nowMs - e.at < 3500)
+        playEmote();
+    });
+    prevSfx.current = {
+      finale: w.finale,
+      hearts: w.hearts?.at,
+      place: w.place,
+      holding: w.holdingHands,
+      emotes: (w.emotes || []).map((e) => e?.at || 0),
+    };
+  }, [w.finale, w.hearts?.at, w.place, w.holdingHands, w.emotes]);
   useEffect(() => {
     play(null);
+    lastSeq.current = 0;
   }, [w.song, w.watching]);
+  useEffect(() => {
+    if (w.watching && video && synced?.playing) play(video);
+  }, [w.watching, video, synced?.playing]);
+  useEffect(() => {
+    if (!movie || !iframeRef.current) return;
+    let cancelled = false;
+    playerReady.current = false;
+    function initPlayer() {
+      if (cancelled || !iframeRef.current || !window.YT?.Player) return;
+      try {
+        playerRef.current = new window.YT.Player(iframeRef.current, {
+          events: {
+            onReady(ev) {
+              if (cancelled) return;
+              playerReady.current = true;
+              const pb = latestPlayback.current;
+              if (pb) {
+                lastSeq.current = pb.seq;
+                suppressSyncUntil.current = Date.now() + 900;
+                const target = positionAt(pb, Date.now() + offset.current);
+                if (target > 0.5) ev.target.seekTo?.(target, true);
+                if (pb.rate && ev.target.getPlaybackRate?.() !== pb.rate)
+                  ev.target.setPlaybackRate?.(pb.rate);
+                if (pb.playing) ev.target.playVideo?.();
+                else ev.target.pauseVideo?.();
+              }
+            },
+            onStateChange(ev) {
+              if (cancelled || Date.now() < suppressSyncUntil.current) return;
+              if (ev.data !== 1 && ev.data !== 2) return;
+              const sec = ev.target.getCurrentTime?.() || 0;
+              const rate = ev.target.getPlaybackRate?.() || 1;
+              cb.current("playback", 0, {
+                video,
+                playing: ev.data === 1,
+                seconds: sec,
+                rate,
+                at: Date.now() + offset.current,
+              });
+            },
+            onPlaybackRateChange(ev) {
+              if (cancelled || Date.now() < suppressSyncUntil.current) return;
+              const sec = ev.target.getCurrentTime?.() || 0;
+              const st = ev.target.getPlayerState?.();
+              cb.current("playback", 0, {
+                video,
+                playing: st === 1,
+                seconds: sec,
+                rate: ev.data || 1,
+                at: Date.now() + offset.current,
+              });
+            },
+          },
+        });
+      } catch {}
+    }
+    if (window.YT?.Player) {
+      initPlayer();
+    } else {
+      if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+        const s = document.createElement("script");
+        s.src = "https://www.youtube.com/iframe_api";
+        document.head.appendChild(s);
+      }
+      const prevReady = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        prevReady?.();
+        initPlayer();
+      };
+    }
+    const seekWatch = setInterval(() => {
+      const pInst = playerRef.current;
+      const pb = latestPlayback.current;
+      if (
+        !playerReady.current ||
+        !pInst?.getCurrentTime ||
+        !pb ||
+        Date.now() < suppressSyncUntil.current
+      )
+        return;
+      const cur = pInst.getCurrentTime();
+      const expected = positionAt(pb, Date.now() + offset.current);
+      if (Math.abs(cur - expected) > 1.8) {
+        const st = pInst.getPlayerState?.();
+        cb.current("playback", 0, {
+          video,
+          playing: st === undefined ? pb.playing : st === 1,
+          seconds: cur,
+          rate: pInst.getPlaybackRate?.() || pb.rate || 1,
+          at: Date.now() + offset.current,
+        });
+      }
+    }, 500);
+    return () => {
+      cancelled = true;
+      clearInterval(seekWatch);
+      playerReady.current = false;
+      try {
+        playerRef.current?.destroy?.();
+      } catch {}
+      playerRef.current = null;
+    };
+  }, [movie, video]);
+  useEffect(() => {
+    if (!synced || !playerReady.current || !playerRef.current) return;
+    if (synced.seq === lastSeq.current) return;
+    lastSeq.current = synced.seq;
+    const pInst = playerRef.current;
+    const targetSec = positionAt(synced, Date.now() + offset.current);
+    suppressSyncUntil.current = Date.now() + 900;
+    try {
+      const cur = pInst.getCurrentTime?.() || 0;
+      if (Math.abs(cur - targetSec) > 1.2) pInst.seekTo?.(targetSec, true);
+      if (synced.rate && pInst.getPlaybackRate?.() !== synced.rate)
+        pInst.setPlaybackRate?.(synced.rate);
+      if (synced.playing) pInst.playVideo?.();
+      else pInst.pauseVideo?.();
+    } catch {}
+  }, [synced?.seq, synced?.playing, synced?.seconds, synced?.at, synced?.rate]);
+  function controlVideo(nextPlaying, delta = 0) {
+    const nowMs = Date.now() + offset.current;
+    const pInst = playerRef.current;
+    const baseSec =
+      playerReady.current && pInst?.getCurrentTime
+        ? pInst.getCurrentTime()
+        : synced
+          ? positionAt(synced, nowMs)
+          : 0;
+    const nextSec = Math.max(0, baseSec + delta);
+    const rate =
+      (playerReady.current && pInst?.getPlaybackRate?.()) || synced?.rate || 1;
+    suppressSyncUntil.current = Date.now() + 900;
+    if (playerReady.current && pInst) {
+      try {
+        if (delta !== 0) pInst.seekTo?.(nextSec, true);
+        if (nextPlaying) pInst.playVideo?.();
+        else pInst.pauseVideo?.();
+      } catch {}
+    }
+    send("playback", 0, {
+      video,
+      playing: nextPlaying,
+      seconds: nextSec,
+      rate,
+      at: nowMs,
+    });
+  }
   useEffect(() => {
     function key(e) {
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
@@ -410,11 +620,15 @@ export default function Game({ demo, initial, exit }) {
         <div className="screen">
           {movie ? (
             <iframe
+              ref={iframeRef}
               key={video}
               src={
                 "https://www.youtube-nocookie.com/embed/" +
                 video +
-                "?playsinline=1&autoplay=1&rel=0"
+                "?enablejsapi=1&playsinline=1&autoplay=1&rel=0" +
+                (typeof window !== "undefined"
+                  ? "&origin=" + encodeURIComponent(location.origin)
+                  : "")
               }
               title="Open Theater"
               referrerPolicy="strict-origin-when-cross-origin"
@@ -429,6 +643,15 @@ export default function Game({ demo, initial, exit }) {
                 if (!video) return open("Open Theater");
                 canvas.current.parentElement.querySelector("audio")?.pause();
                 play(video);
+                send("playback", 0, {
+                  video,
+                  playing: true,
+                  seconds: synced
+                    ? positionAt(synced, Date.now() + offset.current)
+                    : 0,
+                  rate: synced?.rate || 1,
+                  at: Date.now() + offset.current,
+                });
               }}
             >
               <small>✦ &nbsp; OPEN THEATER &nbsp; ✦</small>
@@ -657,9 +880,31 @@ export default function Game({ demo, initial, exit }) {
           </button>
         )}
         {movie && (
-          <button className="pill" onClick={() => play(null)}>
-            Stop video
-          </button>
+          <div className="strip">
+            <button onClick={() => controlVideo(!(synced?.playing ?? true))}>
+              {synced?.playing === false ? "Play" : "Pause"}
+            </button>
+            <button
+              aria-label="Rewind 10 seconds"
+              onClick={() => controlVideo(synced?.playing ?? true, -10)}
+            >
+              -10s
+            </button>
+            <button
+              aria-label="Forward 10 seconds"
+              onClick={() => controlVideo(synced?.playing ?? true, 10)}
+            >
+              +10s
+            </button>
+            <button
+              onClick={() => {
+                if (synced?.playing) controlVideo(false);
+                play(null);
+              }}
+            >
+              Stop video
+            </button>
+          </div>
         )}
         {p === 7 && canLead && (
           <button className="pill lead" onClick={() => send("flight")}>
@@ -970,6 +1215,16 @@ export default function Game({ demo, initial, exit }) {
                     ? "You can also ask to hold hands so your partner walks with you."
                     : "You can walk freely or accept when your partner asks to hold hands."}
                 </p>
+                <button
+                  className="choice"
+                  onClick={() => {
+                    const next = !soundOff;
+                    setSoundOff(next);
+                    setMuted(next);
+                  }}
+                >
+                  Sound effects: {soundOff ? "Off" : "On"}
+                </button>
                 {demo ? (
                   <button className="choice" onClick={() => exit()}>
                     Exit demo

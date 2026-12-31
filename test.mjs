@@ -207,11 +207,26 @@ try {
       await host.route("https://www.youtube-nocookie.com/**", (r) =>
         r.fulfill({ contentType: "text/html", body: "<p>Test player</p>" }),
       );
+      await guest.route("https://www.youtube-nocookie.com/**", (r) =>
+        r.fulfill({ contentType: "text/html", body: "<p>Test player</p>" }),
+      );
       await host.locator(".poster").click();
       assert.match(
         await host.locator(".screen iframe").getAttribute("src"),
         /embed\/abcdefghijk/,
       );
+      await guest.locator(".screen iframe").waitFor();
+      assert.match(
+        await guest.locator(".screen iframe").getAttribute("src"),
+        /embed\/abcdefghijk/,
+      );
+      await waitWorld(guest, (w) => w.playback?.playing === true, "playback play");
+      await click(host, "Forward 10 seconds");
+      await waitWorld(guest, (w) => w.playback?.seconds >= 9, "playback seek");
+      await click(host, "Pause");
+      await waitWorld(guest, (w) => w.playback?.playing === false, "playback pause");
+      await click(guest, "Play");
+      await waitWorld(host, (w) => w.playback?.playing === true, "guest resume");
       await click(host, "Stop video");
       await click(host, "Stand up");
       await host.locator(".poster").waitFor({ state: "hidden" });
