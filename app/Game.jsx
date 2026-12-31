@@ -18,6 +18,8 @@ import {
   Images,
   PartyPopper,
   CloudMoon,
+  Castle,
+  Wind,
   Copy,
   Check,
   LogOut,
@@ -29,6 +31,9 @@ import { videoId } from "../lib/video.mjs";
 import { island } from "./island";
 import {
   centers,
+  siteOf,
+  ignite,
+  destinations as places,
   bridges,
   angleAt,
   travel,
@@ -36,14 +41,17 @@ import {
   follow,
   wish,
 } from "../lib/walk.mjs";
-const places = [
-    "Entrance",
-    "Gallery",
-    "Sangeet",
-    "Dance Area",
-    "Aasmani Jhula",
-  ],
-  icons = [House, Images, Music2, PartyPopper, CloudMoon];
+const icons = [
+  House,
+  Images,
+  Music2,
+  PartyPopper,
+  CloudMoon,
+  null,
+  Heart,
+  Wind,
+  Castle,
+];
 const dances = ["Slow sway", "Twirl", "Waltz", "Dip"],
   speeds = ["Still", "Breeze", "Higher", "Sky high"],
   actions = ["Hug", "Bow", "Godi", "High five", "Kiss"],
@@ -58,6 +66,8 @@ const sample = {
     message: "Every new year, I’d still choose you.",
     place: 0,
     riding: false,
+    flying: false,
+    airborne: [false, false],
     inspect: false,
     jumps: [0, 0],
     zones: [0, 0],
@@ -90,6 +100,8 @@ export default function Game({ demo, initial, exit }) {
     [zoom, enlarge] = useState(false),
     [loading, load] = useState(true),
     [fail, failed] = useState(false);
+  const [camera, setCamera] = useState(0);
+  const cycleView = () => setCamera((n) => (n + 1) % 3);
   const [turn, setTurn] = useState(0);
   const [portrait, setPortrait] = useState(
     () => matchMedia("(orientation: portrait)").matches,
@@ -141,9 +153,12 @@ export default function Game({ demo, initial, exit }) {
     if (demo) {
       const next = structuredClone(w),
         at = Date.now();
-      if (["place", "ride", "seat", "walk"].includes(op)) {
+      if (["place", "flight", "ride", "seat", "walk"].includes(op)) {
         travel(next, 0, d);
-        if (["place", "ride", "seat"].includes(op) && !next.holdingHands)
+        if (
+          ["place", "flight", "ride", "seat"].includes(op) &&
+          !next.holdingHands
+        )
           travel(next, 1, d);
       } else if (op === "holdAsk") {
         next.holdingHands = true;
@@ -158,6 +173,7 @@ export default function Game({ demo, initial, exit }) {
         next.speedAt = at;
       } else if (op === "emote") next.emotes = [{ n, at }];
       else if (op === "action") next.action = { n, at };
+      else if (op === "hearts") ignite(next, at);
       else if (op === "finale") next.finale = at;
       else if (op === "song") {
         if (!videoId(d.song)) return notice("Enter a YouTube video link");
@@ -275,6 +291,18 @@ export default function Game({ demo, initial, exit }) {
   }
   const age = clock - w.finale,
     show = w.finale && age > 2700 && age < 20000 && hidden !== w.finale;
+  useEffect(() => {
+    if (!w.flying) setCamera(0);
+  }, [w.flying]);
+  useEffect(() => {
+    if (
+      w.flying &&
+      w.hearts?.flightAt === w.flightAt &&
+      Date.now() + offset.current - w.hearts.at < 3000
+    )
+      setCamera(1);
+  }, [w.hearts?.at, w.flightAt, w.flying]);
+  const canIgnite = host && (p === 6 || w.flying);
   const canLead = host || !w.holdingHands;
   const video = videoId(w.song);
   const [playing, play] = useState(null);
@@ -292,6 +320,7 @@ export default function Game({ demo, initial, exit }) {
         else if (show) hide(w.finale);
         else if (movie) play(null);
         else if (w.inspect) cb.current("photo", -1);
+        else if (canLead && w.flying) cb.current("flight");
         else if (canLead && (w.riding || w.watching))
           cb.current(w.riding ? "ride" : "seat");
         return;
@@ -315,8 +344,11 @@ export default function Game({ demo, initial, exit }) {
               ? "holdCancel"
               : "holdAsk",
         );
+      if (k === "v" && w.flying) cycleView();
+      if (k === "f" && canIgnite) cb.current("hearts");
       if (k === "f" && p === 4 && host) cb.current("finale");
       if (k === "e" && canLead) {
+        if (p === 7) cb.current("flight");
         if (p === 4 || p === 2) cb.current(p === 4 ? "ride" : "seat");
         if (p === 5 || p === 1) cb.current("place", p === 5 ? 1 : 5);
       }
@@ -341,9 +373,14 @@ export default function Game({ demo, initial, exit }) {
     <main
       data-turn={rotation}
       data-cinema={!!w.watching}
+      data-view={w.flying ? ["near", "island", "wide"][camera] : "near"}
       className={
         "game " +
-        (!w.watching && !w.riding && !w.inspect && (host || !w.holdingHands)
+        (!w.flying &&
+        !w.watching &&
+        !w.riding &&
+        !w.inspect &&
+        (host || !w.holdingHands)
           ? "canWalk"
           : "")
       }
@@ -351,7 +388,7 @@ export default function Game({ demo, initial, exit }) {
       <div className="view" ref={canvas} />
       {!w.watching && !w.inspect && !show && (
         <div className="pcGuide">
-          {canLead && !w.riding && (
+          {canLead && !w.riding && !w.flying && (
             <span>
               <kbd>WASD</kbd> Walk
             </span>
@@ -362,7 +399,7 @@ export default function Game({ demo, initial, exit }) {
           <span>
             <kbd>M</kbd> Map
           </span>
-          {p === 4 && host && (
+          {((p === 4 && host) || canIgnite) && (
             <span>
               <kbd>F</kbd> Fireworks
             </span>
@@ -512,7 +549,7 @@ export default function Game({ demo, initial, exit }) {
       <section
         className={
           "controls" +
-          (w.riding || w.watching ? " seated" : "") +
+          (w.flying || w.riding || w.watching ? " seated" : "") +
           (show ? " celebrating" : "")
         }
       >
@@ -624,6 +661,28 @@ export default function Game({ demo, initial, exit }) {
             Stop video
           </button>
         )}
+        {p === 7 && canLead && (
+          <button className="pill lead" onClick={() => send("flight")}>
+            <kbd aria-hidden="true">E</kbd>
+            {w.flying
+              ? "Land balloon"
+              : w.airborne[1] || w.airborne[0]
+                ? "Join flight"
+                : "Board balloon"}
+          </button>
+        )}
+        {w.flying && (
+          <button className="pill" onClick={cycleView}>
+            <kbd aria-hidden="true">V</kbd>
+            {["Island view", "Wide view", "Basket view"][camera]}
+          </button>
+        )}
+        {canIgnite && (
+          <button className="pill lead" onClick={() => send("hearts")}>
+            <Sparkles />
+            Heart fireworks
+          </button>
+        )}
         {p === 4 && (host || !w.holdingHands) && (
           <button className="pill" onClick={() => send("ride")}>
             <kbd aria-hidden="true">E</kbd>
@@ -702,7 +761,7 @@ export default function Game({ demo, initial, exit }) {
                 <p>
                   {!host && w.holdingHands
                     ? "Your partner leads the way."
-                    : "Use WASD, arrows or the stick to walk. Drag to look around, or jump below."}
+                    : "Walk the bridges or jump below."}
                 </p>
                 <p>
                   {w.names[host ? 1 : 0]} ·{" "}
@@ -710,7 +769,7 @@ export default function Game({ demo, initial, exit }) {
                 </p>
                 <svg
                   className="isleMap"
-                  viewBox="-31 -42 62 62"
+                  viewBox="-36 -63 72 91"
                   role="img"
                   aria-label="Island paths and player locations"
                 >
@@ -732,7 +791,7 @@ export default function Game({ demo, initial, exit }) {
                         cy={z}
                         r="9.55"
                         fill="#462948"
-                        stroke={(p === 5 ? 1 : p) === i ? "#ffcb93" : "#94698c"}
+                        stroke={siteOf(p) === i ? "#ffcb93" : "#94698c"}
                         strokeWidth=".42"
                       />
                       <text
@@ -743,15 +802,22 @@ export default function Game({ demo, initial, exit }) {
                         fontSize="2.6"
                       >
                         {
-                          ["Entrance", "Gallery", "Sangeet", "Dance", "Jhula"][
-                            i
-                          ]
+                          [
+                            "Entrance",
+                            "Gallery",
+                            "Sangeet",
+                            "Dance",
+                            "Jhula",
+                            "Hearts",
+                            "Balloon",
+                            "Castle",
+                          ][i]
                         }
                       </text>
                     </g>
                   ))}
                   {w.zones.map((n, i) => {
-                    const [x, , z] = centers[n === 5 ? 1 : n],
+                    const [x, , z] = centers[siteOf(n)],
                       [dx, dz] = n === 1 ? [0, 0] : w.positions[i];
                     return (
                       <circle
@@ -767,23 +833,26 @@ export default function Game({ demo, initial, exit }) {
                   })}
                 </svg>
                 <p className="legend">Pink · You &nbsp; Mint · Partner</p>
-                {places.map((title, i) => {
-                  const Icon = icons[i];
-                  return (
-                    <button
-                      key={title}
-                      disabled={!host && w.holdingHands}
-                      className={"choice " + (i === p ? "selected" : "")}
-                      onClick={() => {
-                        send("place", i);
-                        open("");
-                      }}
-                    >
-                      <Icon />
-                      {title}
-                    </button>
-                  );
-                })}
+                <div className="destinations">
+                  {places.map((title, i) => {
+                    if (i === 5) return null;
+                    const Icon = icons[i];
+                    return (
+                      <button
+                        key={title}
+                        disabled={!host && w.holdingHands}
+                        className={"choice " + (i === p ? "selected" : "")}
+                        onClick={() => {
+                          send("place", i);
+                          open("");
+                        }}
+                      >
+                        <Icon />
+                        {title}
+                      </button>
+                    );
+                  })}
+                </div>
               </>
             )}
             {(menu === "Together" || menu === "Emotes") && (
@@ -888,7 +957,10 @@ export default function Game({ demo, initial, exit }) {
                   turn. Double-click or press C to reset the camera. Press M for
                   the map, P for Sangeet and E to enter the gallery, take a seat
                   or board the wheel. Press E again to leave. The creator can
-                  press H for hand requests and F for fireworks.{" "}
+                  press H for hand requests and F for fireworks at Heart Plaza,
+                  on the balloon or at the wheel. Press E to board or land the
+                  balloon. Drag to look around in flight and press V to change
+                  views.{" "}
                   {host
                     ? "You can also ask to hold hands so your partner walks with you."
                     : "You can walk freely or accept when your partner asks to hold hands."}

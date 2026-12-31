@@ -27,6 +27,15 @@ const click = (p, name) =>
 const post = (p, d) =>
   p.request.post(base + "/api/game", { headers: { "x-isle": "1" }, data: d });
 const read = async (p) => (await p.request.get(base + "/api/game")).json();
+async function waitWorld(page, check, label) {
+  const until = Date.now() + 15000;
+  do {
+    const { world } = await read(page);
+    if (check(world)) return world;
+    await page.waitForTimeout(300);
+  } while (Date.now() < until);
+  throw Error("No confirmation for " + label);
+}
 const shot = async (n) => {
   await host.waitForTimeout(2800);
   await host.screenshot({ path: "test-results/" + n + ".png" });
@@ -86,7 +95,15 @@ try {
   await outsider.close();
   await shot("entrance");
   console.log("Accounts, photos, invite, permissions and sockets passed");
-  for (const name of ["Gallery", "Sangeet", "Dance Area", "Aasmani Jhula"]) {
+  for (const name of [
+    "Gallery",
+    "Sangeet",
+    "Dance Area",
+    "Moonrise Castle",
+    "Heart Plaza",
+    "Hot Air Balloon",
+    "Aasmani Jhula",
+  ]) {
     await click(host, "Map");
     await click(host, name);
     await host.locator(".location", { hasText: name }).waitFor();
@@ -203,15 +220,47 @@ try {
     }
     if (name === "Dance Area") {
       await click(host, "Twirl");
+      await waitWorld(host, (w) => w.dance === 1, "twirl");
       await shot("dance");
       await click(guest, "Together");
       await click(guest, "Godi");
-      await host.waitForTimeout(1100);
-      assert.equal((await read(host)).world.action.n, 2);
+      await waitWorld(host, (w) => w.action?.n === 2, "godi");
+      await host.waitForTimeout(700);
       await host.screenshot({ path: "test-results/godi.png" });
       await click(guest, "Emotes");
       await click(guest, "💖");
       await host.waitForSelector(".emoji");
+    }
+    if (name === "Moonrise Castle") {
+      await shot("castle");
+      assert.equal((await post(guest, { op: "flight" })).status(), 400);
+    }
+    if (name === "Heart Plaza") {
+      assert.equal((await post(guest, { op: "hearts" })).status(), 400);
+      await click(host, "Heart fireworks");
+      await shot("plaza");
+      assert.equal((await read(guest)).world.hearts.zone, 6);
+    }
+    if (name === "Hot Air Balloon") {
+      await click(host, "Board balloon");
+      await click(guest, "Join flight");
+      await guest.getByText("Land balloon").waitFor();
+      const start = (await read(guest)).world.flightAt;
+      assert.deepEqual((await read(host)).world.airborne, [true, true]);
+      await shot("rising");
+      await host.keyboard.press("v");
+      await click(host, "Wide view");
+      await shot("wide");
+      await host.keyboard.press("f");
+      await host.waitForSelector('[data-view="island"]');
+      await shot("skyhearts");
+      assert.equal((await read(guest)).world.hearts.flightAt, start);
+      await click(guest, "Land balloon");
+      await guest.getByText("Join flight").waitFor();
+      assert.deepEqual((await read(host)).world.airborne, [true, false]);
+      await host.keyboard.press("e");
+      await host.getByText("Board balloon").waitFor();
+      await shot("land");
     }
     if (name === "Aasmani Jhula") {
       await shot("wheel");

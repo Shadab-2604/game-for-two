@@ -17,9 +17,11 @@ Without credentials, accounts and media live in the git-ignored .local-island di
 5. Sangeet is an open-air theater. Paste an embeddable YouTube link, take a seat, then press Play video on the central screen. Both players share the selection and control playback locally. Each player can stand up independently unless holding hands. For in-game playback the creator can upload an MP3 they have permission to share, under 4 MB. Each device starts its own player. Playback continues after closing the song panel.
 6. At Aasmani Jhula choose Board wheel to ride or Get off to resume walking. Players holding hands board together. The creator chooses the dance, adjusts the Ferris wheel speed and launches fireworks to reveal the wish. An empty message gets a default New Year love note. Close the wish by tapping it. Delete the island from Settings to start over.
 
+7. At Heart Plaza the creator can launch a heart-shaped fireworks display. Cross the northern bridges to visit Moonrise Castle. At Hot Air Balloon either player can board, join a flight or land. Holding hands links boarding and landing. The creator can launch hearts during the flight. Use the view button to switch between the basket, open island panorama and wide shot.
+
 ## Keyboard controls
 
-Use WASD or arrow keys to walk, Q and R to turn, and C to center the view. E boards or exits the wheel, sits down or stands up at Sangeet, and enters or leaves the gallery. M opens the map and P opens video selection. The creator can use H to request or cancel a hand change and F to launch fireworks at the wheel. Escape closes the open panel or stops viewing. Click outside the embedded video to return keyboard focus to the game.
+Use WASD or arrow keys to walk, Q and R to turn, and C to center the view. V switches balloon views. E boards or exits the balloon or wheel, sits down or stands up at Sangeet, and enters or leaves the gallery. M opens the map and P opens video selection. The creator can use H to request or cancel a hand change and F to launch fireworks at the wheel. Escape closes the open panel or stops viewing. Click outside the embedded video to return keyboard focus to the game.
 
 ## Vercel
 
@@ -34,4 +36,4 @@ Never commit .env files, private photos or local test data. Production requires 
 
 ## Tests
 
-Run `node --test walk.test.mjs` to check all six bridges and the movement model. With the server running, use `npm test` with Google Chrome installed. The test creates a disposable account, opens two phone-sized sessions, tests invite and photo access, exchanges events and visits every venue, then closes the island. Use a development database. Screenshots go to test-results. Set BASE_URL to override localhost.
+Run `node --test walk.test.mjs` to check all twelve bridges and the movement model. With the server running, use `npm test` with Google Chrome installed. The test creates a disposable account, opens two phone-sized sessions, tests invite and photo access, exchanges events and visits every venue, then closes the island. Use a development database. Screenshots go to test-results. Set BASE_URL to override localhost.

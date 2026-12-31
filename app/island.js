@@ -1,8 +1,11 @@
+import { landmarks, makeBalloon, flightPosition, heartShow } from "./skyline";
 import { museum } from "./museum";
 import {
   constrain,
   floorTarget,
   centers,
+  destinations,
+  outdoorZone,
   bridges,
   centerOf,
   angleAt,
@@ -20,7 +23,7 @@ export function island(root, send, host, world, now) {
   });
   root.appendChild(renderer.domElement);
   const scene = new T.Scene(),
-    cam = new T.PerspectiveCamera(48, 1, 0.04, 180);
+    cam = new T.PerspectiveCamera(48, 1, 0.04, 310);
   scene.fog = new T.FogExp2(0x443668, 0.024);
   const stat = new T.Group();
   scene.add(stat);
@@ -76,7 +79,7 @@ export function island(root, send, host, world, now) {
   const ball = (g, c, x, y, z, w, h = w, d = w) =>
     shape(
       g,
-      geo("ball", () => new T.SphereGeometry(1, 12, 9)),
+      geo("ball", () => new T.SphereGeometry(1, 10, 8)),
       c,
       x,
       y,
@@ -126,11 +129,11 @@ export function island(root, send, host, world, now) {
     brass = 0xf1a551;
   const sky = mesh(
     scene,
-    new T.SphereGeometry(125, 40, 24),
+    new T.SphereGeometry(205, 40, 24),
     new T.ShaderMaterial({
       side: T.BackSide,
       vertexShader:
-        "varying vec3 v; void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+        "varying vec3 v; void main(){v=position-cameraPosition;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
       fragmentShader:
         "varying vec3 v;void main(){float a=normalize(v).y;gl_FragColor=vec4(mix(vec3(.92,.39,.55),mix(vec3(.29,.21,.53),vec3(.017,.035,.153),smoothstep(.0,.44,a)),smoothstep(-.1,.09,a)),1.);}",
     }),
@@ -147,13 +150,13 @@ export function island(root, send, host, world, now) {
   scene.add(back);
   const sea = mesh(
     scene,
-    new T.PlaneGeometry(240, 240),
+    new T.PlaneGeometry(580, 580),
     new T.ShaderMaterial({
       uniforms: { time: { value: 0 } },
       vertexShader:
         "varying vec3 v;void main(){v=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(v,1.);}",
       fragmentShader:
-        "varying vec3 v;uniform float time;void main(){float f=sin(v.z*9.+sin(v.x*1.1+time)+time)*sin(v.z*18.+v.x*.8-time*.7);float s=smoothstep(.75,1.,f);gl_FragColor=vec4(mix(vec3(.045,.12,.31),vec3(.38,.32,.63),min(1.,length(v.xz)*.021)) +s*vec3(.45,.28,.21)+.05*f,1.);}",
+        "varying vec3 v;uniform float time;void main(){float f=sin(v.z*9.+sin(v.x*1.1+time)+time)*sin(v.z*18.+v.x*.8-time*.7);float s=smoothstep(.75,1.,f);gl_FragColor=vec4(mix(vec3(.045,.12,.31),vec3(.38,.32,.63),min(1.,length(v.xz)*.016)) +(s*vec3(.45,.28,.21)+.05*f)*(1.-smoothstep(60.,160.,length(v.xz))),1.);}",
     }),
     0,
     -0.63,
@@ -181,9 +184,9 @@ export function island(root, send, host, world, now) {
   for (let i = 0; i < 2300; i++) {
     const a = random() * pi * 2,
       r = random() * 1.4;
-    star.push(76 * cos(a) * cos(r), 76 * sin(r), 76 * sin(a) * cos(r));
+    star.push(146 * cos(a) * cos(r), 146 * sin(r), 146 * sin(a) * cos(r));
   }
-  points(sky, star, 0xfff1d9, 0.18);
+  points(sky, star, 0xfff1d9, 0.32);
   const grad = document.createElement("canvas");
   grad.width = grad.height = 96;
   const ctx = grad.getContext("2d"),
@@ -213,12 +216,12 @@ export function island(root, send, host, world, now) {
   ball(
     sky,
     new T.MeshBasicMaterial({ color: 0xffe6b1, fog: false }),
-    6,
-    5.4,
-    -51,
-    2.15,
+    18,
+    19,
+    -121,
+    5.2,
   );
-  glow(sky, 6, 5.4, -51, 14);
+  glow(sky, 18, 19, -121, 32);
   function lantern(g, x, y, z, r = 0.22) {
     cyl(g, gold, x, y, z, r, r * 2.5, 8);
     for (let i of [-1, 1])
@@ -333,7 +336,7 @@ export function island(root, send, host, world, now) {
       string(arch, -2, 3.39, 0, 4);
       sign(
         arch,
-        ["Entrance", "Gallery", "Sangeet", "Dance Area", "Aasmani Jhula"][dest],
+        destinations[dest === 1 ? 1 : outdoorZone(dest)],
         0,
         3.55,
         0.3,
@@ -517,6 +520,7 @@ export function island(root, send, host, world, now) {
       gs.forEach((g) => g.dispose());
     }
   }
+  landmarks(sites, { box, cyl, beam, ball, lantern, string, sign });
   batch(stat, scene);
   const signs = [];
   stat.traverse((o) => {
@@ -527,6 +531,18 @@ export function island(root, send, host, world, now) {
   const outdoors = group(scene);
   for (const o of [...scene.children])
     if (o !== outdoors && o !== sky && !o.isLight) outdoors.add(o);
+  const craft = makeBalloon(outdoors, {
+    group,
+    box,
+    cyl,
+    beam,
+    ball,
+    batch,
+    mesh,
+  });
+  const updateHearts = heartShow(outdoors, points);
+  const deck = new T.Vector3();
+  let descent = null;
   const hub = group(outdoors, 13, 7.9, -33),
     rotor = group(hub),
     rim = new T.Group(),
@@ -719,9 +735,10 @@ export function island(root, send, host, world, now) {
     fire.push(f);
   }
   const dust = [];
-  for (let i = 0; i < 290; i++)
-    dust.push(random() * 28 - 14, random() * 8, random() * 26 - 13);
-  const flies = points(scene, dust, 0xffce84, 0.038);
+  for (const [x, , z] of centers)
+    for (let i = 0; i < 110; i++)
+      dust.push(x + random() * 20 - 10, random() * 6, z + random() * 20 - 10);
+  const flies = points(outdoors, dust, 0xffce84, 0.038);
   const center = new T.Vector3(...centerOf(world.place)),
     focus = center.clone(),
     aim = center.clone();
@@ -758,6 +775,7 @@ export function island(root, send, host, world, now) {
     lastSync = 0,
     driving = false;
   const canControl = () =>
+    !world.flying &&
     !world.watching &&
     !world.riding &&
     !world.inspect &&
@@ -944,6 +962,8 @@ export function island(root, send, host, world, now) {
     if (e.pointerId === drag?.[4]) drag = null;
   };
   canvas.ondblclick = () => gsap.to(pose, { yaw: 0, pitch: 0 });
+  let maxRatio = 1.5,
+    slowFrames = 0;
   function resize() {
     if (drag || pointer !== null) reset();
     const { clientWidth: w, clientHeight: h } = root;
@@ -968,7 +988,7 @@ export function island(root, send, host, world, now) {
     }
     cam.updateProjectionMatrix();
     renderer.setPixelRatio(
-      Math.min(devicePixelRatio, 1.5, Math.sqrt(2100000 / (w * h))),
+      Math.min(devicePixelRatio, maxRatio, Math.sqrt(2100000 / (w * h))),
     );
     renderer.setSize(w, h);
   }
@@ -980,10 +1000,16 @@ export function island(root, send, host, world, now) {
       travel =
         indoor !== (world.place === 1) ||
         w.riding !== world.riding ||
+        w.flying !== world.flying ||
         w.watching !== world.watching ||
         w.holdingHands !== world.holdingHands ||
         w.jumps?.[self] !== world.jumps?.[self];
-    if (travel || w.inspect !== world.inspect || w.finale !== world.finale) {
+    if (
+      travel ||
+      w.inspect !== world.inspect ||
+      w.finale !== world.finale ||
+      ((w.flying || w.place === 6) && w.hearts?.at !== world.hearts?.at)
+    ) {
       gsap.killTweensOf(pose);
       gsap.to(pose, { yaw: 0, pitch: 0, duration: 0.5 });
       stop(false);
@@ -991,12 +1017,20 @@ export function island(root, send, host, world, now) {
       drag = null;
     }
     const cinemaChanged = w.watching !== world.watching;
+    if (
+      world.airborne.some(Boolean) &&
+      !w.airborne.some(Boolean) &&
+      w.place === 7
+    ) {
+      descent = { at: performance.now(), from: deck.clone() };
+    }
+    if (w.airborne.some(Boolean) || w.place !== 7) descent = null;
     world = w;
     if (cinemaChanged) resize();
     outdoors.visible = !indoor;
     gallery.hall.visible = indoor;
     if (indoor) gallery.hang(w.photos);
-    scene.fog.density = indoor ? 0.012 : 0.019;
+
     center.set(...centerOf(w.place));
     people.forEach((person, i) => {
       const zone = w.zones[i],
@@ -1027,6 +1061,15 @@ export function island(root, send, host, world, now) {
     if (document.hidden || ms - last < 1000 / 62) return;
     const dt = Math.min((ms - last) * 0.001, 0.22);
     last = ms;
+    // Lower the pixel cost after sustained slow rendering, never on an isolated frame.
+    if (maxRatio > 1 && renderer.getPixelRatio() > 1) {
+      slowFrames = dt > 1 / 28 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+      if (slowFrames >= 36) {
+        maxRatio = Math.max(1, renderer.getPixelRatio() - 0.25);
+        renderer.setPixelRatio(maxRatio);
+        slowFrames = 0;
+      }
+    }
     const stamp = now(),
       t = (stamp - world.created || ms) / 1000,
       p = world.place;
@@ -1038,12 +1081,36 @@ export function island(root, send, host, world, now) {
       world.action && stamp - world.action.at < 4200 ? world.action.n : -1;
     const paired = action >= 0;
     const holding =
-      !!world.holdingHands && !world.riders[0] && !world.seats[0] && !paired;
+      !!world.holdingHands &&
+      !world.airborne[0] &&
+      !world.riders[0] &&
+      !world.seats[0] &&
+      !paired;
     move(Math.min(dt, 0.06), ms);
 
-    if (!atGallery) turnWheel(stamp);
+    if (!atGallery) {
+      turnWheel(stamp);
+      const flying = world.airborne.some(Boolean);
+      flightPosition(deck, flying ? (stamp - world.flightAt) / 1000 : 0);
+      if (descent) {
+        const progress = Math.min(1, Math.max(0, (ms - descent.at) / 2200));
+        deck.lerp(descent.from, 1 - progress * progress * (3 - 2 * progress));
+        if (progress === 1) descent = null;
+      }
+      craft.position.copy(deck);
+      updateHearts(world.hearts, stamp);
+    }
+    scene.fog.density = atGallery ? 0.012 : world.flying ? 0.008 : 0.016;
 
     people.forEach((person, i) => {
+      if (world.airborne[i]) {
+        person.stride = 0;
+        person.root.position.copy(deck);
+        person.root.position.x += i ? 0.51 : -0.51;
+        person.root.position.y += 0.32;
+        person.heading = pi;
+        return;
+      }
       if (world.seats[i]) {
         person.stride = 0;
         person.root.position.set(18 + (i ? 0.79 : -0.79), 0.09, -5.55);
@@ -1096,7 +1163,7 @@ export function island(root, send, host, world, now) {
       const activeStride = holding ? people[0].stride : person.stride;
       const activeWalk = holding ? people[0].walk : person.walk;
       const isWalking = activeStride > 0.12 && !atSwing && !paired;
-      shadow.visible = !atSwing;
+      shadow.visible = !atSwing && !world.airborne[i];
       shadow.position.x = together ? s * 0.48 : 0;
 
       let x = together && !sitting ? s * 0.49 : 0,
@@ -1249,6 +1316,9 @@ export function island(root, send, host, world, now) {
         ? gallery.slots[world.photo]
         : null;
     focus.copy(center);
+    const wide = world.flying && root.parentElement.dataset.view === "wide";
+    const islandView =
+      world.flying && root.parentElement.dataset.view === "island";
     if (atSwing) focus.copy(seatPoint);
     focus.y = atSwing
       ? seatPoint.y + 1.38
@@ -1262,6 +1332,13 @@ export function island(root, send, host, world, now) {
       focus.x = myPos.x;
       focus.z = myPos.z;
       if (p === 4) focus.y = 5.7;
+      if (p === 6) focus.y = 4.2;
+      if (p === 7) focus.y = 5.85;
+      if (p === 8) focus.y = 6.1;
+      if (world.flying) {
+        focus.copy(deck);
+        focus.y += wide ? 4.9 : 1.48;
+      }
       if (p === 2) focus.y = 2.7;
       if (framePhoto) {
         focus.x = center.x + framePhoto.point.x;
@@ -1273,7 +1350,7 @@ export function island(root, send, host, world, now) {
       focus.copy(myPos);
       focus.y = 1.85;
     }
-    aim.lerp(focus, 1 - Math.exp(-dt * (atSwing ? 16 : 5)));
+    aim.lerp(focus, 1 - Math.exp(-dt * (world.flying ? 30 : atSwing ? 16 : 5)));
     const viewDistance =
       (atSwing
         ? 5.4
@@ -1282,16 +1359,26 @@ export function island(root, send, host, world, now) {
           : atDance
             ? 6.32
             : 7.8) * (p === 4 && !atSwing ? 1 : ratio);
-    const desired = atGallery
-      ? framePhoto
-        ? Math.max(4.85, 3.57 / cam.aspect)
-        : cam.aspect < 0.8
-          ? 6.15
-          : 5.4
-      : viewDistance;
+    const desired = world.flying
+      ? (wide ? 22 : 5.25) * ratio
+      : p === 8
+        ? Math.max(17, 10 / cam.aspect)
+        : p === 6
+          ? Math.max(10, 7 / cam.aspect)
+          : p === 7
+            ? Math.max(13, 7 / cam.aspect)
+            : atGallery
+              ? framePhoto
+                ? Math.max(4.85, 3.57 / cam.aspect)
+                : cam.aspect < 0.8
+                  ? 6.15
+                  : 5.4
+              : viewDistance;
     pose.distance += (desired - pose.distance) * (1 - Math.exp(-dt * 5));
     const distance = pose.distance;
-    const elevation = (atSwing ? 0.025 : atGallery ? 0.1 : 0.165) + pose.pitch;
+    const elevation =
+      (world.flying ? 0.395 : atSwing ? 0.025 : atGallery ? 0.1 : 0.165) +
+      pose.pitch;
     const yaw = framePhoto ? framePhoto.yaw : pose.yaw;
     cam.position
       .copy(aim)
@@ -1311,14 +1398,27 @@ export function island(root, send, host, world, now) {
     );
     if (atGallery)
       cam.near = Math.max(0.1, distance - (framePhoto ? 1.45 : 2.0));
+    if (p >= 6) cam.near = Math.max(0.15, distance - 6);
+    if (world.flying) cam.near = 0.15;
+    if (islandView) {
+      cam.position.copy(deck);
+      cam.position.y += 2.08;
+      cam.position.x -= sin(yaw) * 1.55;
+      cam.position.z -= cos(yaw) * 1.55;
+      cam.rotation.set(
+        -(-0.16 + 0.6 * Math.min(1, deck.y / 10) + pose.pitch),
+        yaw,
+        0,
+        "YXZ",
+      );
+    }
     if (world.watching) {
       cam.position.set(18, 4.65, 9);
       cam.near = 11.2;
       cam.rotation.set(0, 0, 0);
-    } else cam.lookAt(aim);
+    } else if (!islandView) cam.lookAt(aim);
     cam.updateProjectionMatrix();
-    sky.position.copy(cam.position);
-    flies.position.set(myPos.x, 0.5 * sin(t), myPos.z);
+    flies.position.y = 0.28 * sin(t);
     warm.position.copy(people[self].root.position);
     warm.position.y += 2;
     warm.position.z += 1;
