@@ -406,7 +406,7 @@ export function island(root, send, host, world, now) {
   box(screenFrame, dark, 0, 0, -0.22, 8.46, 4.94, 0.34);
   box(screenFrame, brass, 0, 0, -0.032, 8.16, 4.66, 0.055);
   box(screenFrame, 0x170f30, 0, 0, 0, 8, 4.5, 0.03);
-  const title = sign(screenFrame, "Sangeet", 0, 0, 0.04, 5.7, 1.25);
+  const title = sign(screenFrame, destinations[2], 0, 0, 0.04, 5.7, 1.25);
   const bars = [];
   for (let j = -8; j <= 8; j++)
     bars.push(

@@ -60,7 +60,7 @@ try {
   await page.locator(".location", { hasText: "Gallery steps" }).waitFor();
   await page.setViewportSize({ width: 960, height: 540 });
   await page.keyboard.down("d");
-  await page.locator(".location", { hasText: "Sangeet" }).waitFor();
+  await page.locator(".location", { hasText: "Open Theater" }).waitFor();
   await page.keyboard.up("d");
   await page.keyboard.press("e");
   await page.waitForSelector(".poster");

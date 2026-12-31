@@ -333,7 +333,7 @@ export default function Game({ demo, initial, exit }) {
       )
         return;
       if (k === "m") open("Island map");
-      if (k === "p") open("Sangeet");
+      if (k === "p") open("Open Theater");
       if (k === "h" && host)
         cb.current(
           w.holdingHands
@@ -416,7 +416,7 @@ export default function Game({ demo, initial, exit }) {
                 video +
                 "?playsinline=1&autoplay=1&rel=0"
               }
-              title="Sangeet theater"
+              title="Open Theater"
               referrerPolicy="strict-origin-when-cross-origin"
               allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
               allowFullScreen
@@ -426,12 +426,12 @@ export default function Game({ demo, initial, exit }) {
               className="poster"
               aria-label={video ? "Play video" : "Choose a video"}
               onClick={() => {
-                if (!video) return open("Sangeet");
+                if (!video) return open("Open Theater");
                 canvas.current.parentElement.querySelector("audio")?.pause();
                 play(video);
               }}
             >
-              <small>✦ &nbsp; SANGEET &nbsp; ✦</small>
+              <small>✦ &nbsp; OPEN THEATER &nbsp; ✦</small>
               <strong>Under the stars</strong>
               <span>{video ? "▶  Play video" : "Choose a video"}</span>
             </button>
@@ -651,7 +651,7 @@ export default function Game({ demo, initial, exit }) {
           </button>
         )}
         {p === 2 && (
-          <button className="pill" onClick={() => open("Sangeet")}>
+          <button className="pill" onClick={() => open("Open Theater")}>
             <Music2 />
             {video ? "Change video" : "Choose video"}
           </button>
@@ -717,7 +717,7 @@ export default function Game({ demo, initial, exit }) {
             ["Island map", Map, "Map"],
             ["Emotes", Smile, "Emotes"],
             ["Together", Heart, "Together"],
-            ["Sangeet", Music2, "Song"],
+            ["Open Theater", Music2, "Song"],
           ].map(([name, Icon, label]) => (
             <button key={name} onClick={() => open(name)}>
               <Icon />
@@ -734,7 +734,7 @@ export default function Game({ demo, initial, exit }) {
       )}
       {w.audio && (
         <audio
-          className={menu === "Sangeet" ? "player" : "stored"}
+          className={menu === "Open Theater" ? "player" : "stored"}
           controls
           loop
           src={w.audio}
@@ -796,7 +796,7 @@ export default function Game({ demo, initial, exit }) {
                       />
                       <text
                         x={x}
-                        y={z - 3}
+                        y={z - (i === 2 ? 5 : 3)}
                         textAnchor="middle"
                         fill="#fff2d9"
                         fontSize="2.6"
@@ -805,7 +805,12 @@ export default function Game({ demo, initial, exit }) {
                           [
                             "Entrance",
                             "Gallery",
-                            "Sangeet",
+                            <tspan key="theater">
+                              Open
+                              <tspan x={x} dy="2.8">
+                                Theater
+                              </tspan>
+                            </tspan>,
                             "Dance",
                             "Jhula",
                             "Hearts",
@@ -955,12 +960,12 @@ export default function Game({ demo, initial, exit }) {
                 <p>
                   Walk with the joystick, WASD or arrows. Drag or use Q and R to
                   turn. Double-click or press C to reset the camera. Press M for
-                  the map, P for Sangeet and E to enter the gallery, take a seat
-                  or board the wheel. Press E again to leave. The creator can
-                  press H for hand requests and F for fireworks at Heart Plaza,
-                  on the balloon or at the wheel. Press E to board or land the
-                  balloon. Drag to look around in flight and press V to change
-                  views.{" "}
+                  the map, P for Open Theater and E to enter the gallery, take a
+                  seat or board the wheel. Press E again to leave. The creator
+                  can press H for hand requests and F for fireworks at Heart
+                  Plaza, on the balloon or at the wheel. Press E to board or
+                  land the balloon. Drag to look around in flight and press V to
+                  change views.{" "}
                   {host
                     ? "You can also ask to hold hands so your partner walks with you."
                     : "You can walk freely or accept when your partner asks to hold hands."}
@@ -1007,14 +1012,14 @@ export default function Game({ demo, initial, exit }) {
               ) : (
                 <p>Personal photos appear here once the creator adds them.</p>
               ))}
-            {menu === "Sangeet" && (
+            {menu === "Open Theater" && (
               <>
                 {video && (
                   <p>
                     Video ready.{" "}
                     {w.watching
                       ? "Choose Play video on the screen."
-                      : "Take a seat at Sangeet to watch."}
+                      : "Take a seat at Open Theater to watch."}
                   </p>
                 )}
                 {video && !w.watching && canLead && (

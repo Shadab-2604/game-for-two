@@ -97,7 +97,7 @@ try {
   console.log("Accounts, photos, invite, permissions and sockets passed");
   for (const name of [
     "Gallery",
-    "Sangeet",
+    "Open Theater",
     "Dance Area",
     "Moonrise Castle",
     "Heart Plaza",
@@ -180,7 +180,7 @@ try {
       await guest.locator(".location", { hasText: "Gallery steps" }).waitFor();
       await guest.setViewportSize({ width: 960, height: 540 });
       await guest.keyboard.down("d");
-      await guest.locator(".location", { hasText: "Sangeet" }).waitFor();
+      await guest.locator(".location", { hasText: "Open Theater" }).waitFor();
       await guest.keyboard.up("d");
       await guest.waitForTimeout(900);
       assert.equal((await read(host)).world.place, 1);
@@ -190,7 +190,7 @@ try {
       await guest.locator(".location", { hasText: "Entrance" }).waitFor();
       await guest.setViewportSize({ width: 390, height: 844 });
     }
-    if (name === "Sangeet") {
+    if (name === "Open Theater") {
       await click(guest, "Song");
       await guest
         .locator("input[type=url]")
@@ -202,7 +202,7 @@ try {
       await click(guest, "Take a seat");
       await guest.locator(".poster").waitFor();
       await host.locator(".poster").waitFor();
-      await shot("sangeet");
+      await shot("open-theater");
       assert.deepEqual((await read(host)).world.seats, [true, true]);
       await host.route("https://www.youtube-nocookie.com/**", (r) =>
         r.fulfill({ contentType: "text/html", body: "<p>Test player</p>" }),
