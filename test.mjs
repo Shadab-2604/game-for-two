@@ -214,6 +214,17 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log("Two-player test passed");
+} catch (error) {
+  for (const [key, player] of [
+    ["creator", host],
+    ["partner", guest],
+  ]) {
+    await player
+      .screenshot({ path: "test-results/" + key + "-failure.png" })
+      .catch(() => {});
+    console.log(key, (await read(player).catch(() => null))?.world?.zones);
+  }
+  throw error;
 } finally {
   console.log(errors.slice(0, 3));
   await post(host, { op: "close" }).catch(() => {});
