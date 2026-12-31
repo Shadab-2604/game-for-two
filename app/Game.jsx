@@ -11,6 +11,9 @@ import {
   ChevronRight,
   Sparkles,
   Settings,
+  RotateCw,
+  RotateCcw,
+  Smartphone,
   House,
   Images,
   PartyPopper,
@@ -53,6 +56,9 @@ const sample = {
     photos: [],
     message: "Every new year, I’d still choose you.",
     place: 0,
+    riding: false,
+    inspect: false,
+    jumps: [0, 0],
     zones: [0, 0],
     riders: [false, false],
     frames: [null, null],
@@ -81,6 +87,25 @@ export default function Game({ demo, initial, exit }) {
     [zoom, enlarge] = useState(false),
     [loading, load] = useState(true),
     [fail, failed] = useState(false);
+  const [turn, setTurn] = useState(0);
+  const [portrait, setPortrait] = useState(
+    () => matchMedia("(orientation: portrait)").matches,
+  );
+  const rotation = portrait ? turn : 0;
+  useEffect(() => {
+    const query = matchMedia("(orientation: portrait)");
+    const update = () => {
+      scene.current?.stop();
+      setPortrait(query.matches);
+    };
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  function rotate(value) {
+    scene.current?.stop();
+    setTurn(value);
+    open("");
+  }
   const host = state.role === "host",
     w = state.world,
     p = w.place,
@@ -274,6 +299,7 @@ export default function Game({ demo, initial, exit }) {
   );
   return (
     <main
+      data-turn={rotation}
       className={
         "game " +
         (!w.riding && !w.inspect && (host || !w.holdingHands) ? "canWalk" : "")
@@ -331,6 +357,15 @@ export default function Game({ demo, initial, exit }) {
           <span />
         )}
       </div>
+      {portrait && (
+        <button
+          className="pill round turnButton"
+          aria-label={rotation ? "Return to portrait" : "Rotate to landscape"}
+          onClick={() => rotate(rotation ? 0 : 1)}
+        >
+          {rotation ? <Smartphone /> : <RotateCw />}
+        </button>
+      )}
       <div className="location">{places[p] || "Gallery steps"}</div>
       {w.emotes.map((e, i) =>
         e && clock - e.at < 3200 ? (
@@ -718,6 +753,28 @@ export default function Game({ demo, initial, exit }) {
             )}
             {menu === "Settings" && (
               <>
+                <fieldset className="directions">
+                  <legend>Phone orientation</legend>
+                  {[
+                    [0, "Auto", Smartphone],
+                    [-1, "Left", RotateCcw],
+                    [1, "Right", RotateCw],
+                  ].map(([n, label, Icon]) => (
+                    <button
+                      key={label}
+                      aria-pressed={turn === n}
+                      onClick={() => rotate(n)}
+                    >
+                      <Icon />
+                      {label}
+                    </button>
+                  ))}
+                </fieldset>
+                <small>
+                  {portrait
+                    ? "Turn your phone sideways or choose Left or Right if rotation is locked."
+                    : "Landscape detected. Left and Right apply when your screen is upright."}
+                </small>
                 <p>
                   Phone: use the left stick or tap the floor to walk, and drag
                   to look around. PC: use WASD or Arrow keys or click the floor

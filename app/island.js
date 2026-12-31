@@ -698,10 +698,19 @@ export function island(root, send, host, world, now) {
   const cameraOffset = new T.Vector3();
   const floor = new T.Plane(new T.Vector3(0, 1, 0), -0.1),
     ray = new T.Raycaster();
+  // Undo the game container's quarter-turn for taps, orbit and thumbstick input.
+  function localPoint(e, element = root) {
+    const r = element.getBoundingClientRect();
+    const x = e.clientX - r.left - r.width / 2,
+      y = e.clientY - r.top - r.height / 2;
+    const turn = Number(root.parentElement.dataset.turn);
+    return turn ? [turn * y, -turn * x] : [x, y];
+  }
   function point(e) {
+    const [x, y] = localPoint(e);
     return new T.Vector2(
-      (e.clientX / root.clientWidth) * 2 - 1,
-      1 - (e.clientY / root.clientHeight) * 2,
+      (2 * x) / root.clientWidth,
+      (-2 * y) / root.clientHeight,
     );
   }
   const canvas = renderer.domElement;
@@ -738,7 +747,7 @@ export function island(root, send, host, world, now) {
     const r = stick.getBoundingClientRect(),
       limit = r.width * 0.31;
     input
-      .set(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2)
+      .set(...localPoint(e, stick))
       .divideScalar(limit)
       .clampLength(0, 1);
     stick.firstElementChild.style.transform =
@@ -834,20 +843,22 @@ export function island(root, send, host, world, now) {
     if (drag) return;
     gsap.killTweensOf(pose);
     canvas.setPointerCapture(e.pointerId);
-    drag = [e.clientX, e.clientY, pose.yaw, pose.pitch, e.pointerId];
+    drag = [...localPoint(e), pose.yaw, pose.pitch, e.pointerId];
   };
   canvas.onpointermove = (e) => {
     if (drag?.[4] !== e.pointerId || world.inspect) return;
-    pose.yaw = drag[2] - (e.clientX - drag[0]) * 0.007;
+    const [x, y] = localPoint(e);
+    pose.yaw = drag[2] - (x - drag[0]) * 0.007;
     pose.pitch = T.MathUtils.clamp(
-      drag[3] + (e.clientY - drag[1]) * 0.004,
+      drag[3] + (y - drag[1]) * 0.004,
       -0.19,
       world.place === 1 ? 0.37 : 0.62,
     );
   };
   canvas.onpointerup = (e) => {
     if (drag?.[4] !== e.pointerId) return;
-    const tap = Math.hypot(e.clientX - drag[0], e.clientY - drag[1]) < 9;
+    const [x0, y0] = localPoint(e);
+    const tap = Math.hypot(x0 - drag[0], y0 - drag[1]) < 9;
     drag = null;
     if (!tap || driving || world.riding) return;
     ray.setFromCamera(point(e), cam);
@@ -875,6 +886,7 @@ export function island(root, send, host, world, now) {
   };
   canvas.ondblclick = () => gsap.to(pose, { yaw: 0, pitch: 0 });
   function resize() {
+    if (drag || pointer !== null) reset();
     const { clientWidth: w, clientHeight: h } = root;
     cam.aspect = w / h;
     cam.fov = w < h ? 72 : 54;

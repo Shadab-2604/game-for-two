@@ -498,3 +498,106 @@
     font-size: 16px;
   }
 }
+
+.turnButton {
+  position: absolute;
+  left: 4%;
+  top: calc(max(16px, env(safe-area-inset-top)) + 51px);
+}
+.directions {
+  display: flex;
+  gap: 6px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.directions legend {
+  margin-bottom: 8px;
+}
+.directions button {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 14px;
+  background: #ffffff12;
+  gap: 5px;
+  font-size: 13px;
+}
+.directions [aria-pressed="true"] {
+  background: var(--peach);
+  color: #31172e;
+}
+.game[data-turn="1"],
+.game[data-turn="-1"] {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: 100dvh;
+  height: 100dvw;
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+.game[data-turn="-1"] {
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+.game:not([data-turn="0"]) {
+  .hud {
+    top: 10px;
+    left: max(5%, env(safe-area-inset-top));
+    right: max(5%, env(safe-area-inset-top));
+  }
+  .turnButton {
+    top: 61px;
+    left: max(5%, env(safe-area-inset-top));
+  }
+  .location {
+    top: 66px;
+  }
+  .panel {
+    max-height: 92%;
+    width: min(420px, 90%);
+  }
+  .controls {
+    gap: 4px;
+    bottom: 8px;
+    width: min(245px, 42%);
+    right: max(5%, env(safe-area-inset-top));
+    left: auto;
+    transform: none;
+    justify-items: end;
+  }
+  .controls.seated {
+    justify-content: flex-end;
+  }
+  .dock button {
+    font-size: 10px;
+    gap: 3px;
+    flex-direction: column;
+    padding: 5px;
+  }
+  .strip button,
+  .controls .pill {
+    font-size: 12px;
+    padding: 6px 8px;
+    min-height: 36px;
+  }
+  .joystick {
+    left: max(5%, env(safe-area-inset-top));
+    bottom: 14px;
+    width: 96px;
+  }
+  .wish {
+    top: 20%;
+    max-height: 74%;
+    width: 72%;
+    padding: 6px;
+  }
+  .wish p {
+    font-size: 16px;
+  }
+  .holdPrompt {
+    top: 25%;
+    width: 340px;
+  }
+  .isleMap {
+    width: 160px;
+  }
+}
