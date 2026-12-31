@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import {
   Map,
   Heart,
@@ -98,7 +98,8 @@ export default function Game({ demo, initial, exit }) {
   useEffect(() => {
     const query = matchMedia("(orientation: portrait)");
     const update = () => {
-      scene.current?.stop();
+      // The scene resize handler releases active pointers. Keep keyboard input
+      // that arrived between the viewport change and this media event.
       setPortrait(query.matches);
     };
     query.addEventListener("change", update);
@@ -239,7 +240,7 @@ export default function Game({ demo, initial, exit }) {
       scene.current?.dispose();
     };
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     scene.current?.update(w);
   }, [w]);
   useEffect(() => {

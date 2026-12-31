@@ -54,6 +54,18 @@ try {
   await page.waitForFunction(
     () => document.querySelector("canvas").clientWidth === 390,
   );
+  await page.keyboard.press("m");
+  await tap("Gallery");
+  await tap("Exit gallery");
+  await page.locator(".location", { hasText: "Gallery steps" }).waitFor();
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.keyboard.down("d");
+  await page.locator(".location", { hasText: "Sangeet" }).waitFor();
+  await page.keyboard.up("d");
+  await page.keyboard.press("e");
+  await page.waitForSelector(".poster");
+  await page.keyboard.press("e");
+  await page.waitForSelector(".poster", { state: "hidden" });
   assert.deepEqual(errors, []);
   console.log(
     "Both turns, touch input, automatic landscape and portrait restore passed",
