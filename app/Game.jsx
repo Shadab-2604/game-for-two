@@ -23,6 +23,15 @@ import {
 } from "lucide-react";
 import { api, upload } from "./client";
 import { island } from "./island";
+import {
+  centers,
+  bridges,
+  angleAt,
+  travel,
+  view,
+  follow,
+  wish,
+} from "../lib/walk.mjs";
 const places = [
     "Entrance",
     "Gallery",
@@ -33,7 +42,7 @@ const places = [
   icons = [House, Images, Music2, PartyPopper, CloudMoon];
 const dances = ["Slow sway", "Twirl", "Waltz", "Dip"],
   speeds = ["Still", "Breeze", "Higher", "Sky high"],
-  actions = ["Hug", "Hold hands", "Godi", "High five", "Kiss"],
+  actions = ["Hug", "Bow", "Godi", "High five", "Kiss"],
   emotes = ["💖", "🥰", "😘", "😂", "🎉"];
 const sample = {
   role: "host",
@@ -44,6 +53,9 @@ const sample = {
     photos: [],
     message: "Every new year, I’d still choose you.",
     place: 0,
+    zones: [0, 0],
+    riders: [false, false],
+    frames: [null, null],
     position: [0, 0],
     positions: [
       [-0.5, 0],
@@ -98,57 +110,23 @@ export default function Game({ demo, initial, exit }) {
   async function send(op, n, extra = {}) {
     const d = { op, n, ...extra };
     if (demo) {
-      const next = { ...w },
+      const next = structuredClone(w),
         at = Date.now();
-      if (op === "place")
-        Object.assign(next, {
-          place: n,
-          action: null,
-          position: [0, 0],
-          positions: next.holdingHands
-            ? [
-                [0, 0],
-                [0, 0],
-              ]
-            : [
-                [-0.5, 0],
-                [0.5, 0],
-              ],
-        });
-      else if (op === "walk")
-        Object.assign(next, {
-          position: d.pos,
-          positions: next.holdingHands
-            ? [d.pos, d.pos]
-            : [d.pos, next.positions?.[1] || [0.5, 0]],
-          action: null,
-        });
-      else if (op === "holdAsk") {
-        const p0 = next.positions?.[0] || next.position || [0, 0];
-        Object.assign(next, {
-          holdingHands: true,
-          holdRequest: null,
-          leaveRequest: null,
-          positions: [p0, p0],
-          action: null,
-        });
-        notice("Holding hands — walk together");
+      if (["place", "ride", "walk"].includes(op)) {
+        travel(next, 0, d);
+        if (op === "place" && !next.holdingHands) travel(next, 1, d);
+      } else if (op === "holdAsk") {
+        next.holdingHands = true;
+        follow(next);
       } else if (op === "leaveAsk") {
-        const p0 = next.positions?.[0] || next.position || [0, 0];
-        Object.assign(next, {
-          holdingHands: false,
-          holdRequest: null,
-          leaveRequest: null,
-          positions: [
-            [p0[0] - 0.5, p0[1]],
-            [p0[0] + 0.5, p0[1]],
-          ],
-        });
-      } else if (op === "holdCancel" || op === "holdDecline")
-        next.holdRequest = null;
-      else if (op === "leaveCancel" || op === "leaveDecline")
-        next.leaveRequest = null;
-      else if (op === "emote") next.emotes = [{ n, at }];
+        next.holdingHands = false;
+        next.positions[1][0] += 0.95;
+      } else if (op === "photo") next.frames[0] = n < 0 ? null : n;
+      else if (op === "speed") {
+        next.phase = angleAt(w, at);
+        next.speed = n;
+        next.speedAt = at;
+      } else if (op === "emote") next.emotes = [{ n, at }];
       else if (op === "action") next.action = { n, at };
       else if (op === "finale") next.finale = at;
       else if (op === "song") {
@@ -169,9 +147,7 @@ export default function Game({ demo, initial, exit }) {
           return notice("Enter a YouTube link");
         }
       } else next[op] = n;
-      if (op === "speed") next.speedAt = at;
-      if (op === "photo") next.inspect = true;
-      else if (["walk", "place"].includes(op)) next.inspect = false;
+      Object.assign(next, view(next, 0));
       set({ ...state, world: next });
       return;
     }
@@ -300,7 +276,7 @@ export default function Game({ demo, initial, exit }) {
     <main
       className={
         "game " +
-        (p !== 4 && !w.inspect && (host || !w.holdingHands) ? "canWalk" : "")
+        (!w.riding && !w.inspect && (host || !w.holdingHands) ? "canWalk" : "")
       }
     >
       <div className="view" ref={canvas} />
@@ -355,7 +331,7 @@ export default function Game({ demo, initial, exit }) {
           <span />
         )}
       </div>
-      <div className="location">{places[p]}</div>
+      <div className="location">{places[p] || "Gallery steps"}</div>
       {w.emotes.map((e, i) =>
         e && clock - e.at < 3200 ? (
           <div key={e.at + "-" + i} className={"emoji e" + i}>
@@ -370,22 +346,21 @@ export default function Game({ demo, initial, exit }) {
           <h1>
             Happy <em>New Year!</em>
           </h1>
-          <p>{w.message || "Here’s to another year together."}</p>
+          <p>{w.message || wish}</p>
           <button className="quiet">Back to the stars</button>
         </section>
       ) : null}
       {note && <div className="notice">{note}</div>}
       {!host && w.holdRequest && (
         <div className="holdPrompt" role="alert">
-          <span>{w.names[0]} asks to hold hands</span>
+          <span>
+            {w.names[0]} asks to hold hands. Join them and follow their lead?
+          </span>
           <div className="holdActions">
             <button className="pill" onClick={() => send("holdAccept")}>
               <Heart /> Approve
             </button>
-            <button
-              className="pill quiet"
-              onClick={() => send("holdDecline")}
-            >
+            <button className="pill quiet" onClick={() => send("holdDecline")}>
               Decline
             </button>
           </div>
@@ -398,23 +373,23 @@ export default function Game({ demo, initial, exit }) {
             <button className="pill" onClick={() => send("leaveAccept")}>
               Approve
             </button>
-            <button
-              className="pill quiet"
-              onClick={() => send("leaveDecline")}
-            >
+            <button className="pill quiet" onClick={() => send("leaveDecline")}>
               Stay holding
             </button>
           </div>
         </div>
       )}
-      <section className="controls">
-        {host && p !== 4 && (
-          w.holdingHands ? (
+      <section
+        className={
+          "controls" +
+          (w.riding ? " seated" : "") +
+          (show ? " celebrating" : "")
+        }
+      >
+        {host &&
+          (w.holdingHands ? (
             w.leaveRequest ? (
-              <button
-                className="pill lead"
-                onClick={() => send("leaveCancel")}
-              >
+              <button className="pill lead" onClick={() => send("leaveCancel")}>
                 <Heart /> Asking to leave hands · Cancel
               </button>
             ) : (
@@ -430,27 +405,32 @@ export default function Game({ demo, initial, exit }) {
             <button className="pill lead" onClick={() => send("holdAsk")}>
               <Heart /> Hold hands
             </button>
-          )
-        )}
+          ))}
         {p === 0 && (
           <button className="pill lead" onClick={() => open("Island map")}>
             <Footprints />
             {host
-              ? "Explore together"
+              ? "Explore island"
               : w.holdingHands
                 ? "Holding hands with " + w.names[0]
                 : "Walk freely"}
           </button>
         )}
+        {(p === 1 || p === 5) && (host || !w.holdingHands) && (
+          <button
+            className="pill"
+            onClick={() => send("place", p === 1 ? 5 : 1)}
+          >
+            {p === 1 ? "Exit gallery" : "Enter gallery"}
+          </button>
+        )}
         {p === 1 && (
           <div className="strip">
-            {host && w.photos.length > 0 && (
+            {w.photos.length > 0 && (
               <button
                 aria-label={w.inspect ? "Walk gallery" : "Inspect photo"}
                 onClick={() =>
-                  w.inspect
-                    ? send("walk", 0, { pos: w.position })
-                    : send("photo", w.photo)
+                  w.inspect ? send("photo", -1) : send("photo", w.photo)
                 }
               >
                 {w.inspect ? <Footprints /> : <Images />}
@@ -460,7 +440,7 @@ export default function Game({ demo, initial, exit }) {
               <>
                 <button
                   aria-label="Previous photo"
-                  disabled={!host}
+
                   onClick={() =>
                     send(
                       "photo",
@@ -475,7 +455,7 @@ export default function Game({ demo, initial, exit }) {
                 </button>
                 <button
                   aria-label="Next photo"
-                  disabled={!host}
+
                   onClick={() => send("photo", (w.photo + 1) % w.photos.length)}
                 >
                   <ChevronRight />
@@ -502,7 +482,12 @@ export default function Game({ demo, initial, exit }) {
             <Music2 /> Choose a song
           </button>
         )}
-        {p === 4 && (
+        {p === 4 && (host || !w.holdingHands) && (
+          <button className="pill" onClick={() => send("ride")}>
+            {w.riding ? "Get off" : "Board wheel"}
+          </button>
+        )}
+        {p === 4 && host && (
           <button
             className="pill lead"
             disabled={!host}
@@ -511,7 +496,7 @@ export default function Game({ demo, initial, exit }) {
             <Sparkles /> Launch fireworks
           </button>
         )}
-        {(p === 3 || p === 4) && (
+        {host && (p === 3 || p === 4) && (
           <div className="strip">
             {(p === 3 ? dances : speeds).map((x, i) => (
               <button
@@ -571,13 +556,80 @@ export default function Game({ demo, initial, exit }) {
             <h2>{menu}</h2>
             {menu === "Island map" && (
               <>
-                {!host && <p>Your partner leads the way.</p>}
+                <p>
+                  {!host && w.holdingHands
+                    ? "Your partner leads the way."
+                    : "Use WASD, arrows or the stick to walk. Drag to look around, or jump below."}
+                </p>
+                <p>
+                  {w.names[host ? 1 : 0]} ·{" "}
+                  {places[w.zones[host ? 1 : 0]] || "Gallery steps"}
+                </p>
+                <svg
+                  className="isleMap"
+                  viewBox="-31 -42 62 62"
+                  role="img"
+                  aria-label="Island paths and player locations"
+                >
+                  {bridges.map(([a, b]) => (
+                    <line
+                      key={a + "-" + b}
+                      x1={centers[a][0]}
+                      y1={centers[a][2]}
+                      x2={centers[b][0]}
+                      y2={centers[b][2]}
+                      stroke="#d89585"
+                      strokeWidth="1.6"
+                    />
+                  ))}
+                  {centers.map(([x, , z], i) => (
+                    <g key={i}>
+                      <circle
+                        cx={x}
+                        cy={z}
+                        r="9.55"
+                        fill="#462948"
+                        stroke={(p === 5 ? 1 : p) === i ? "#ffcb93" : "#94698c"}
+                        strokeWidth=".42"
+                      />
+                      <text
+                        x={x}
+                        y={z - 3}
+                        textAnchor="middle"
+                        fill="#fff2d9"
+                        fontSize="2.6"
+                      >
+                        {
+                          ["Entrance", "Gallery", "Sangeet", "Dance", "Jhula"][
+                            i
+                          ]
+                        }
+                      </text>
+                    </g>
+                  ))}
+                  {w.zones.map((n, i) => {
+                    const [x, , z] = centers[n === 5 ? 1 : n],
+                      [dx, dz] = n === 1 ? [0, 0] : w.positions[i];
+                    return (
+                      <circle
+                        key={i}
+                        cx={x + dx + (i ? 0.8 : -0.8)}
+                        cy={z + dz}
+                        r="1.18"
+                        stroke="#231333"
+                        strokeWidth=".37"
+                        fill={i === (host ? 0 : 1) ? "#ffacba" : "#8effea"}
+                      />
+                    );
+                  })}
+                </svg>
+                <p className="legend">Pink · You &nbsp; Mint · Partner</p>
                 {places.map((title, i) => {
                   const Icon = icons[i];
                   return (
                     <button
                       key={title}
-                      disabled={!host}
+                      disabled={!host && w.holdingHands}
                       className={"choice " + (i === p ? "selected" : "")}
                       onClick={() => {
                         send("place", i);

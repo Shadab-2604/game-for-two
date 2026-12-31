@@ -37,7 +37,10 @@ try {
   await host.getByPlaceholder("Their nickname").fill("Sol");
   await host.getByText("Female").click();
   await click(host, "Continue");
-  await host.locator("textarea").fill("A thousand more nights with you.");
+  const message =
+    process.env.TEST_WISH ||
+    "My favorite part of every year is you. Here’s to another year of holding your hand.";
+  await host.locator("textarea").fill(process.env.TEST_WISH || "");
   await host.locator("input[type=file]").setInputFiles("public/isle.webp");
   await click(host, "Continue");
   await host.locator("input[type=email]").fill(email);
@@ -63,7 +66,14 @@ try {
   await guest.waitForSelector("canvas");
   await guest.getByText(/Live/).waitFor();
   assert.equal((await read(guest)).world.message, "");
-  assert.equal((await post(guest, { op: "place", n: 4 })).status(), 400);
+  for (const op of ["speed", "holdAsk", "leaveAsk", "finale", "dance"])
+    assert.equal((await post(guest, { op, n: 1 })).status(), 400);
+  await guest.keyboard.down("ArrowRight");
+  await guest.waitForTimeout(1150);
+  await guest.keyboard.up("ArrowRight");
+  await guest.waitForTimeout(900);
+  assert.ok((await read(guest)).world.position[0] > 0.8);
+  assert.equal((await read(host)).world.position[0], -0.5);
   assert.equal(
     (await guest.request.get(base + s.world.photos[0])).status(),
     200,
@@ -79,6 +89,13 @@ try {
   for (const name of ["Gallery", "Sangeet", "Dance Area", "Aasmani Jhula"]) {
     await click(host, "Map");
     await click(host, name);
+    await host.locator(".location", { hasText: name }).waitFor();
+    assert.notEqual(
+      (await read(guest)).world.place,
+      (await read(host)).world.place,
+    );
+    await click(guest, "Map");
+    await click(guest, name);
     await guest.locator(".location", { hasText: name }).waitFor();
     if (name === "Gallery") {
       await shot("gallery");
@@ -91,21 +108,29 @@ try {
       await host.waitForTimeout(1800);
       await host.mouse.up();
       await host.waitForTimeout(1200);
-      const pos = (await read(guest)).world.position;
+      const pos = (await read(host)).world.position;
       assert.ok(pos[1] < -2, "Joystick moves the creator");
       const gPad = await guest.locator(".joystick").boundingBox();
       const gx = gPad.x + gPad.width / 2,
         gy = gPad.y + gPad.height / 2;
-      await guest.mouse.move(gx, gy);
-      await guest.mouse.down();
-      await guest.mouse.move(gx + 35, gy - 20);
-      await guest.waitForTimeout(1000);
-      await guest.mouse.up();
+      const cdp = await guest.context().newCDPSession(guest);
+      const touch = (type, points) =>
+        cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+      await touch("touchStart", [{ x: gx, y: gy }]);
+      await touch("touchMove", [{ x: gx + 35, y: gy - 26 }]);
+      await guest.waitForTimeout(1550);
+      await touch("touchEnd", []);
+      await cdp.detach();
       await guest.waitForTimeout(900);
       const gState = (await read(host)).world;
-      assert.ok(gState.positions[1][1] < -0.5, "Guest joystick moves partner independently");
+      assert.ok(
+        gState.positions[1][1] < -0.5,
+        "Guest joystick moves partner independently",
+      );
       await click(host, "Hold hands");
       await guest.getByText(/asks to hold hands/).waitFor();
+      await click(guest, "Decline");
+      await click(host, "Hold hands");
       await click(guest, "Approve");
       await host.getByText("Leave hands").waitFor();
       await host.mouse.move(x, y);
@@ -115,9 +140,16 @@ try {
       await host.mouse.up();
       await host.waitForTimeout(900);
       const held = (await read(guest)).world;
-      assert.deepEqual(held.positions[1], held.positions[0], "Partner follows creator while holding hands");
+      assert.deepEqual(
+        held.positions[1],
+        held.positions[0],
+        "Partner follows creator while holding hands",
+      );
+      assert.equal((await post(guest, { op: "place", n: 3 })).status(), 400);
       await click(host, "Leave hands");
       await guest.getByText(/asks to leave hands/).waitFor();
+      await click(guest, "Stay holding");
+      await click(host, "Leave hands");
       await click(guest, "Approve");
       await host.getByText("Hold hands").waitFor();
       await shot("walking");
@@ -127,6 +159,19 @@ try {
       await click(guest, "1 / 1");
       await guest.waitForSelector(".zoom");
       await guest.locator(".overlay").click();
+      await click(guest, "Exit gallery");
+      await guest.locator(".location", { hasText: "Gallery steps" }).waitFor();
+      await guest.setViewportSize({ width: 960, height: 540 });
+      await guest.keyboard.down("d");
+      await guest.locator(".location", { hasText: "Sangeet" }).waitFor();
+      await guest.keyboard.up("d");
+      await guest.waitForTimeout(900);
+      assert.equal((await read(host)).world.place, 1);
+      await guest.screenshot({ path: "test-results/bridge.png" });
+      await click(guest, "Map");
+      await click(guest, "Entrance");
+      await guest.locator(".location", { hasText: "Entrance" }).waitFor();
+      await guest.setViewportSize({ width: 390, height: 844 });
     }
     if (name === "Sangeet") {
       await click(guest, "Song");
@@ -152,11 +197,17 @@ try {
       await host.waitForSelector(".emoji");
     }
     if (name === "Aasmani Jhula") {
+      await shot("wheel");
+      await click(host, "Board wheel");
+      await click(guest, "Board wheel");
+      await click(host, "Get off");
+      await click(host, "Board wheel");
       await click(host, "Sky high");
       await shot("swing");
+      assert.deepEqual((await read(host)).world.riders, [true, true]);
       await click(host, "Launch fireworks");
-      await guest.getByText("A thousand more nights with you.").waitFor();
-      await host.getByText("A thousand more nights with you.").waitFor();
+      await guest.getByText(message).waitFor();
+      await host.getByText(message).waitFor();
       await host.screenshot({ path: "test-results/fireworks.png" });
     }
     console.log(name, "passed");

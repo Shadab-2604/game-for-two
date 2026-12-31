@@ -12,10 +12,10 @@ Without credentials, accounts and media live in the git-ignored .local-island di
 
 1. Choose two names and a gender. Add up to 15 photos, a private wish and optionally a YouTube link. Create a password-protected account. Each creator has one active world. A new login replaces the previous creator session.
 2. Tap Share in the top right. Send the link privately. The first browser to press Join claims the partner seat for that device. The creator can replace the invitation to revoke access. Sessions use a 30-day cookie.
-3. Drag the view, double-tap to reset, tap the floor to walk, and use Map to travel. The creator leads. Both players can use Emotes, Together and Song.
+3. Walk independently with the touch stick, floor taps, WASD or arrow keys. Drag to look around and double-tap to reset. Walk across the bridges or use Map to jump to a destination. The creator can request Hold hands or Leave hands. The partner approves or declines each request. Approving Hold hands brings the partner to the creator and links travel until release. Both players can use Emotes, Together and Song.
 4. In Gallery, tap a picture or use arrows to approach a frame. Tap the count to see the full image and the footprints to return. The creator can add more photos.
 5. Sangeet shares a YouTube link that opens externally. For in-game playback the creator can upload an MP3 they have permission to share, under 4 MB. Each device starts its own player. Playback continues after closing the song panel.
-6. Choose a dance or a swing speed. Launch fireworks at Aasmani Jhula to reveal the wish. Close the wish by tapping it. Delete the island from Settings to start over.
+6. At Aasmani Jhula choose Board wheel to ride or Get off to resume walking. Players holding hands board together. The creator chooses the dance, adjusts the Ferris wheel speed and launches fireworks to reveal the wish. An empty message gets a default New Year love note. Close the wish by tapping it. Delete the island from Settings to start over.
 
 ## Vercel
 
@@ -30,4 +30,4 @@ Never commit .env files, private photos or local test data. Production requires 
 
 ## Tests
 
-With the server running, use `npm test` with Google Chrome installed. The test creates a disposable account, opens two phone-sized sessions, tests invite and photo access, exchanges events and visits every venue, then closes the island. Use a development database. Screenshots go to test-results. Set BASE_URL to override localhost.
+Run `node --test walk.test.mjs` to check all six bridges and the movement model. With the server running, use `npm test` with Google Chrome installed. The test creates a disposable account, opens two phone-sized sessions, tests invite and photo access, exchanges events and visits every venue, then closes the island. Use a development database. Screenshots go to test-results. Set BASE_URL to override localhost.

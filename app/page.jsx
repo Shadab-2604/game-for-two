@@ -230,9 +230,9 @@ export default function Page() {
           {step === 1 && (
             <>
               <label>
-                Midnight message
+                Midnight message (optional)
                 <textarea
-                  placeholder="Another year, still you…"
+                  placeholder="Leave blank for a New Year love note"
                   value={data.message}
                   maxLength={240}
                   onChange={(e) => set({ ...data, message: e.target.value })}

@@ -1,5 +1,12 @@
 import { museum } from "./museum";
-import { constrain } from "../lib/walk.mjs";
+import {
+  constrain,
+  floorTarget,
+  centers,
+  bridges,
+  centerOf,
+  angleAt,
+} from "../lib/walk.mjs";
 import * as T from "three";
 import { gsap } from "gsap";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -249,26 +256,30 @@ export function island(root, send, host, world, now) {
     }
     lantern(t, 0.94, 1.78, 0.42, 0.14);
   }
-  const centers = [
-    [0, 0, 8],
-    [-12, 0, -2],
-    [12, 0, -2],
-    [-8, 0, -17],
-    [9, 0, -17],
-  ];
+
   const sites = centers.map(([x, y, z], i) => {
     let g = group(stat, x, 0, z);
-    cyl(g, 0x593955, 0, -0.72, 0, 7.8, 1.22, 40, 0.9);
-    cyl(g, 0x25565b, 0, -0.12, 0, 7.12, 0.24, 40, 0.98);
+    cyl(g, 0x593955, 0, -0.72, 0, 10.8, 1.22, 40, 0.9);
+    cyl(g, 0x25565b, 0, -0.12, 0, 10, 0.24, 40, 0.98);
     cyl(g, 0x8e5b72, 0, 0.01, 0, 4.8, 0.05, 48);
     cyl(g, brass, 0, 0.041, 0, 4.48, 0.024, 48);
     cyl(g, i === 3 ? 0x502b61 : 0x825366, 0, 0.061, 0, 4.4, 0.025, 48);
     for (let j = 0; j < 44; j++) {
       const a = (j * pi) / 22,
-        r = 5.9 + random() * 0.9,
+        r = 8.9 + random() * 0.9,
         u = r * cos(a),
         v = r * sin(a);
-      if (Math.abs(u) < 1.7 || Math.abs(v) < 1.7) continue;
+      if (
+        bridges.some(([a, b]) => {
+          if (a !== i && b !== i) return false;
+          const [tx, , tz] = centers[a === i ? b : a];
+          return (
+            ((tx - x) * u + (tz - z) * v) / Math.hypot(tx - x, tz - z) >
+            r - 0.55
+          );
+        })
+      )
+        continue;
       blob(
         g,
         j % 2 ? 0x185761 : 0x397661,
@@ -291,8 +302,8 @@ export function island(root, send, host, world, now) {
       if (j % 5 === 0) lantern(g, u, 1, v);
     }
     for (let side of [-1, 1]) {
-      tree(g, side * 4.7, -2.9, 1.05);
-      tree(g, side * 5.9, 0.5, 0.79);
+      tree(g, side * 7.1, -3.1, 1.05);
+      tree(g, side * 4, 7.6, 0.79);
       for (let z of [-1, 1, 3]) {
         cyl(g, wood, side * 3.75, 0.55, z, 0.1, 1.1);
         lantern(g, side * 3.75, 1.38, z);
@@ -300,25 +311,42 @@ export function island(root, send, host, world, now) {
     }
     return g;
   });
-  for (const [a, b] of [
-    [0, 1],
-    [0, 2],
-    [1, 3],
-    [2, 4],
-    [3, 4],
-  ]) {
+  for (const [a, b] of bridges) {
     const start = new T.Vector3(...centers[a]),
       end = new T.Vector3(...centers[b]),
       mid = start.clone().lerp(end, 0.5);
     let bridge = group(stat, ...mid.toArray());
     bridge.rotation.y = Math.atan2(end.x - start.x, end.z - start.z);
     const len = start.distanceTo(end) - 9;
+    for (const dir of [-1, 1]) {
+      const arch = group(bridge, 0, 0, dir * (len / 2 - 2.8));
+      arch.rotation.y = dir < 0 ? Math.PI : 0;
+      const dest = dir < 0 ? b : a;
+      for (const side of [-1, 1]) {
+        cyl(arch, wood, side * 2.07, 1.9, 0, 0.13, 3.8);
+        for (const h of [0.28, 2.88, 3.7])
+          cyl(arch, brass, side * 2.07, h, 0, 0.19, 0.16);
+        lantern(arch, side * 1.68, 2.75, 0, 0.23);
+      }
+      box(arch, dark, 0, 3.58, 0, 4.95, 0.32, 0.5);
+      box(arch, gold, 0, 3.78, 0, 5, 0.05, 0.5);
+      string(arch, -2, 3.39, 0, 4);
+      sign(
+        arch,
+        ["Entrance", "Gallery", "Sangeet", "Dance Area", "Aasmani Jhula"][dest],
+        0,
+        3.55,
+        0.3,
+        3.2,
+        0.76,
+      );
+    }
     for (let z = -len / 2; z < len / 2; z += 0.5) {
-      box(bridge, wood, 0, 0.02, z, 2.5, 0.12, 0.47);
+      box(bridge, wood, 0, 0.02, z, 4.35, 0.12, 0.47);
       if (Math.round(z * 2) % 4 === 0)
         for (let side of [-1, 1]) {
-          cyl(bridge, dark, side, 0.4, z, 0.06, 0.8);
-          ball(bridge, gold, side, 0.86, z, 0.1);
+          cyl(bridge, dark, side * 2, 0.4, z, 0.06, 0.8);
+          ball(bridge, gold, side * 2, 0.86, z, 0.1);
         }
     }
   }
@@ -384,7 +412,7 @@ export function island(root, send, host, world, now) {
   const bars = [];
   for (let j = -8; j <= 8; j++)
     bars.push(
-      box(scene, j % 2 ? gold : rose, 12 + j * 0.15, 1.7, -4, 0.1, 1, 0.1),
+      box(scene, j % 2 ? gold : rose, 18 + j * 0.15, 1.7, -9, 0.1, 1, 0.1),
     );
   for (const k of [2, 3]) {
     let g = sites[k];
@@ -415,43 +443,125 @@ export function island(root, send, host, world, now) {
           0.97,
         );
   ball(dance, 0xffdcaa, 0, 3.7, 0, 0.43);
-  glow(scene, -8, 3.7, -17, 3);
+  glow(scene, -12, 3.7, -30, 3);
+  const facade = sites[1];
+  for (const dir of [-1, 1]) {
+    box(facade, wood, dir * 2.7, 1.95, -2, 2.4, 3.9, 0.6);
+    box(facade, gold, dir * 2.7, 2, -1.65, 1.54, 1.85, 0.06);
+    box(facade, wood, dir * 2.7, 2, -1.55, 0.09, 2, 0.1);
+    box(facade, wood, dir * 2.7, 2, -1.55, 1.6, 0.09, 0.1);
+    for (const x of [1.54, 3.86])
+      cyl(facade, brass, dir * x, 1.95, -1.55, 0.1, 3.9);
+    beam(facade, rose, [dir * 4.5, 3.85, -1.4], [0, 5.7, -1.4], 0.08);
+    lantern(facade, dir * 1.33, 2.85, -1.54, 0.22);
+  }
+  box(facade, dark, 0, 3.92, -2, 8.74, 0.43, 2);
+  sign(facade, "Our Gallery", 0, 3.94, -0.9, 4.6, 1);
+  string(facade, -4, 3.58, -1.7, 8);
+  box(facade, 0xa82f59, 0, 0.09, 0, 2.7, 0.05, 5);
   const stand = sites[4];
-  for (let x of [-2, 2]) {
-    for (let z of [-1.4, 1.4]) beam(stand, wood, [x, 0, z], [x, 4.2, 0], 0.115);
-    lantern(stand, x, 3.45, 0);
+  for (const side of [-1, 1]) {
+    beam(stand, brass, [side * 3.55, 0, -4], [0, 7.9, -4], 0.22);
+    beam(stand, rose, [side * 3.55, 0, -3.77], [0, 7.9, -3.77], 0.045);
   }
-  box(stand, wood, 0, 4.2, 0, 4.9, 0.22, 0.3);
-  string(stand, -2.3, 4.21, 0.1, 4.6);
-  for (let s of [-1, 1]) {
-    glow(scene, 9 + s * 2, 3.45, -16.8, 2.5);
-    glow(scene, 12 + s * 2, 1.8, -3.1, 2, 0xff5072);
-    glow(scene, -8 + s * 2.8, 3.65, -19.7, 2.1);
+  function batch(source, parent) {
+    source.updateMatrixWorld(true);
+    const batches = new Map();
+    source.traverse((o) => {
+      if (!o.isMesh || o.material.map) return;
+      const g = o.geometry.index
+        ? o.geometry.toNonIndexed()
+        : o.geometry.clone();
+      g.applyMatrix4(o.matrixWorld);
+      if (!batches.has(o.material)) batches.set(o.material, []);
+      batches.get(o.material).push(g);
+      o.visible = false;
+    });
+    for (const [m, gs] of batches) {
+      parent.add(new T.Mesh(mergeGeometries(gs), m));
+      gs.forEach((g) => g.dispose());
+    }
   }
-  const swing = group(scene, 9, 4.1, -17);
-  for (let x of [-1.4, 1.4]) cyl(swing, brass, x, -1.56, 0, 0.033, 3.12);
-  box(swing, wood, 0, -3.13, 0, 3.1, 0.16, 0.96);
-  box(swing, 0xc55372, 0, -3.01, 0, 2.88, 0.14, 0.81);
-  // Batch static geometry by shared material to keep phone draw calls low.
-  stat.updateMatrixWorld(true);
-  const batches = new Map();
+  batch(stat, scene);
+  const signs = [];
   stat.traverse((o) => {
-    if (!o.isMesh || o.material.map) return;
-    let list = batches.get(o.material) || [];
-    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-    g.applyMatrix4(o.matrixWorld);
-    list.push(g);
-    batches.set(o.material, list);
-    o.visible = false;
+    if (o.isMesh && o.material.map) signs.push(o);
   });
-  for (let [m, gs] of batches) {
-    scene.add(new T.Mesh(mergeGeometries(gs), m));
-    gs.forEach((g) => g.dispose());
-  }
-
+  for (const sign of signs) scene.attach(sign);
+  scene.remove(stat);
   const outdoors = group(scene);
   for (const o of [...scene.children])
     if (o !== outdoors && o !== sky && !o.isLight) outdoors.add(o);
+  const hub = group(outdoors, 13, 7.9, -33),
+    rotor = group(hub),
+    rim = new T.Group(),
+    pod = new T.Group();
+  const radius = 6.25,
+    count = 12,
+    mint = "!#82fff1";
+  for (const z of [-0.46, 0.46]) {
+    for (const [r, color] of [
+      [radius, rose],
+      [radius - 0.28, gold],
+      [1.25, mint],
+    ]) {
+      mesh(rim, new T.TorusGeometry(r, 0.056, 6, 84), color, 0, 0, z);
+    }
+    for (let j = 0; j < count; j++) {
+      const a = (j * 2 * pi) / count;
+      const point = (r, b) => [r * sin(b), -r * cos(b), z];
+      beam(rim, brass, [0, 0, z], point(radius, a), 0.077);
+      beam(
+        rim,
+        j % 2 ? mint : rose,
+        point(0.9, a),
+        point(4.25, a + 0.26),
+        0.043,
+      );
+      beam(rim, gold, point(0.9, a + 0.524), point(4.25, a + 0.26), 0.043);
+      for (let k = 0; k < 6; k++)
+        ball(
+          rim,
+          k % 2 ? mint : gold,
+          ...point(radius + 0.09, a + (k * pi) / 36),
+          0.086,
+        );
+    }
+  }
+  ball(rim, gold, 0, 0, 0.49, 0.67, 0.67, 0.3);
+  batch(rim, rotor);
+  box(pod, 0xb73064, 0, -0.64, -0.19, 2.32, 0.39, 1.1);
+  box(pod, 0xb73064, 0, 0.12, -0.56, 2.3, 0.93, 0.17);
+  box(pod, gold, 0, -0.69, 0.39, 2.32, 0.068, 0.055);
+  for (const x of [-1.09, 1.09]) {
+    for (const z of [-0.59, 0.61]) cyl(pod, brass, x, 0.56, z, 0.047, 2.22);
+    box(pod, brass, x, 0.36, 0, 0.08, 0.1, 1.36);
+  }
+  box(pod, brass, 0, 0.04, 0.75, 2.28, 0.067, 0.066);
+  box(pod, 0xb73064, 0, 1.72, 0, 2.52, 0.17, 1.6);
+  box(pod, gold, 0, 1.63, 0.79, 2.54, 0.06, 0.055);
+  box(pod, 0xc44d69, 0, -0.32, -0.22, 2.25, 0.32, 0.86);
+  beam(pod, brass, [0, 1.72, -0.48], [0, 1.72, -1.32], 0.08);
+  beam(pod, brass, [0, 1.72, -1.32], [0, 0, -1.32], 0.08);
+  const template = new T.Group();
+  batch(pod, template);
+  const cabins = Array.from({ length: count }, () => {
+    const car = template.clone();
+    hub.add(car);
+    return car;
+  });
+  const seatPoint = new T.Vector3();
+  function turnWheel(stamp) {
+    const angle = angleAt(world, stamp);
+    rotor.rotation.z = angle;
+    cabins.forEach((car, j) => {
+      const a = angle + (j * 2 * pi) / count;
+      car.position.set(radius * sin(a), -radius * cos(a), 1.32);
+    });
+    seatPoint.copy(hub.position).add(cabins[0].position);
+    seatPoint.y -= 0.73;
+    seatPoint.z += 0.16;
+  }
   const gallery = museum(
     scene,
     { group, box, cyl, ball, beam, glow, sign, lantern, blob },
@@ -559,9 +669,9 @@ export function island(root, send, host, world, now) {
     }
     const f = points(scene, arr, [0xffad68, 0xff80b3, 0x9cefff][i % 3], 0.094);
     f.position.set(
-      9 + (i % 2 ? 1 : -1) * (1 + random() * 2.1),
+      13 + (i % 2 ? 1 : -1) * (1 + random() * 2.1),
       5 + random() * 3,
-      -24 - random() * 4,
+      -39 - random() * 4,
     );
     const trails = [];
     for (let k = 0; k < 3; k++) {
@@ -577,15 +687,15 @@ export function island(root, send, host, world, now) {
   for (let i = 0; i < 290; i++)
     dust.push(random() * 28 - 14, random() * 8, random() * 26 - 13);
   const flies = points(scene, dust, 0xffce84, 0.038);
-  const center = new T.Vector3(...centers[world.place]),
+  const center = new T.Vector3(...centerOf(world.place)),
     focus = center.clone(),
     aim = center.clone();
   const pose = { yaw: 0, pitch: 0, distance: 12 };
   let drag,
     frame,
     last = 0,
-    seat = 0,
     disposed = false;
+  const cameraOffset = new T.Vector3();
   const floor = new T.Plane(new T.Vector3(0, 1, 0), -0.1),
     ray = new T.Raycaster();
   function point(e) {
@@ -604,9 +714,9 @@ export function island(root, send, host, world, now) {
     lastSync = 0,
     driving = false;
   const canControl = () =>
-    world.place !== 4 && !world.inspect && (host || !world.holdingHands);
+    !world.riding && !world.inspect && (host || !world.holdingHands);
   function publish() {
-    const [x, , z] = centers[world.place];
+    const [x, , z] = centerOf(world.place);
     const myTarget = people[self].target;
     holdUntil = performance.now() + 1000;
     send("walk", 0, {
@@ -688,17 +798,21 @@ export function island(root, send, host, world, now) {
       dz = input.y + held("s", "arrowdown") - held("w", "arrowup");
     const len = Math.hypot(dx, dz);
     if (len < 0.1) {
-      if (driving) stop();
+      if (driving) {
+        publish();
+        driving = false;
+        velocity.set(0, 0);
+      }
       return;
     }
     const yaw = pose.yaw,
       speed =
-        ((world.place === 1 ? 4.5 : 3.15) * Math.min(1, (len - 0.1) / 0.9)) /
+        ((world.place === 1 ? 4.5 : 5.35) * Math.min(1, (len - 0.1) / 0.9)) /
         len;
     const a = 1 - Math.exp(-dt * 14);
     velocity.x += ((dx * cos(yaw) + dz * sin(yaw)) * speed - velocity.x) * a;
     velocity.y += ((dz * cos(yaw) - dx * sin(yaw)) * speed - velocity.y) * a;
-    const [x, , z] = centers[world.place];
+    const [x, , z] = centerOf(world.place);
     const me = people[self];
     if (!driving) {
       me.target.copy(me.root.position);
@@ -735,19 +849,24 @@ export function island(root, send, host, world, now) {
     if (drag?.[4] !== e.pointerId) return;
     const tap = Math.hypot(e.clientX - drag[0], e.clientY - drag[1]) < 9;
     drag = null;
-    if (!tap || driving || world.place === 4) return;
+    if (!tap || driving || world.riding) return;
     ray.setFromCamera(point(e), cam);
     if (world.place === 1) {
       const hit = ray.intersectObjects(targets, false)[0];
-      if (host && hit && world.photos[hit.object.userData.photo])
+      if (hit && world.photos[hit.object.userData.photo])
         return send("photo", hit.object.userData.photo);
       if (world.inspect) return;
     }
     if (!canControl()) return;
     const q = ray.ray.intersectPlane(floor, new T.Vector3());
     if (!q) return;
-    const [x, , z] = centers[world.place];
-    const pos = constrain(world.place, q.x - x, q.z - z);
+    const [x, , z] = centerOf(world.place);
+    const from = people[self].root.position;
+    const pos = floorTarget(
+      world.place,
+      [from.x - x, from.z - z],
+      constrain(world.place, q.x - x, q.z - z),
+    );
     people[self].target.set(x + pos[0], 0.13, z + pos[1]);
     publish();
   };
@@ -758,6 +877,7 @@ export function island(root, send, host, world, now) {
   function resize() {
     const { clientWidth: w, clientHeight: h } = root;
     cam.aspect = w / h;
+    cam.fov = w < h ? 72 : 54;
     cam.updateProjectionMatrix();
     renderer.setPixelRatio(
       Math.min(devicePixelRatio, 1.5, Math.sqrt(2100000 / (w * h))),
@@ -768,58 +888,40 @@ export function island(root, send, host, world, now) {
   observer.observe(root);
   resize();
   function update(w) {
-    const leaving = world.place === 1;
-    const travel = world.place !== w.place,
-      change = world.photo !== w.photo || world.inspect !== w.inspect;
-
-    const launching = w.finale !== world.finale;
+    const indoor = w.place === 1,
+      travel =
+        indoor !== (world.place === 1) ||
+        w.riding !== world.riding ||
+        w.holdingHands !== world.holdingHands ||
+        w.jumps?.[self] !== world.jumps?.[self];
+    if (travel || w.inspect !== world.inspect || w.finale !== world.finale) {
+      gsap.killTweensOf(pose);
+      gsap.to(pose, { yaw: 0, pitch: 0, duration: 0.5 });
+      stop(false);
+      holdUntil = 0;
+      drag = null;
+    }
     world = w;
-    const indoor = w.place === 1;
     outdoors.visible = !indoor;
     gallery.hall.visible = indoor;
     if (indoor) gallery.hang(w.photos);
-    scene.fog.density = indoor ? 0.012 : 0.024;
-    const [x, y, z] = centers[w.place];
-    if (travel || change || launching) {
-      gsap.killTweensOf(pose);
-      gsap.to(pose, { yaw: 0, pitch: 0, duration: 0.65 });
-    }
-    if (travel) {
-      gsap.killTweensOf(center);
-      if (indoor || leaving) {
-        center.set(x, y, z);
-        aim.set(x, 1.9, z);
-        people.forEach((p, i) => {
-          const [px, pz] = getPos(w, i);
-          p.root.position.set(x + px, 0.13, z + pz);
-        });
-        pose.distance = 6.5;
-        pose.pitch = pose.yaw = 0;
-      } else gsap.to(center, { x, y, z, duration: 1.85, ease: "power2.inOut" });
-    }
-    if (travel || w.inspect) {
-      stop(false);
-      holdUntil = 0;
-      people.forEach((p) => {
-        p.heading = indoor ? Math.PI : 0;
-      });
-      drag = null;
-    }
-    people.forEach((p, i) => {
-      if (i !== self || performance.now() > holdUntil || travel) {
-        const [px, pz] = getPos(w, i);
-        p.target.set(x + px, 0.13, z + pz);
+    scene.fog.density = indoor ? 0.012 : 0.019;
+    center.set(...centerOf(w.place));
+    people.forEach((person, i) => {
+      const zone = w.zones[i],
+        [x, , z] = centerOf(zone),
+        [px, pz] = getPos(w, i);
+      person.root.visible = (zone === 1) === indoor && !w.inspect;
+      if (i !== self || performance.now() > holdUntil || travel)
+        person.target.set(x + px, 0.13, z + pz);
+      if (travel || person.root.position.distanceTo(person.target) > 7) {
+        person.root.position.copy(person.target);
+        person.heading = indoor ? pi : 0;
       }
     });
-    if (indoor && w.inspect) {
-      const slot = gallery.slots[w.photo];
-      if (slot) {
-        const { point, yaw } = slot;
-        const ix = x + point.x + Math.sin(yaw) * 3.9,
-          iz = z + point.z + Math.cos(yaw) * 3.9;
-        people[0].target.set(ix, 0.13, iz);
-        if (w.holdingHands) people[1].target.set(ix, 0.13, iz);
-      }
+    if (travel) {
+      aim.copy(people[self].target);
+      aim.y = 1.8;
     }
   }
   people.forEach((p) => {
@@ -827,7 +929,7 @@ export function island(root, send, host, world, now) {
   });
   update(world);
   people.forEach((p) => p.root.position.copy(p.target));
-  const couplePos = new T.Vector3();
+
   function animate(ms) {
     if (disposed) return;
     frame = requestAnimationFrame(animate);
@@ -838,29 +940,26 @@ export function island(root, send, host, world, now) {
       t = (stamp - world.created || ms) / 1000,
       p = world.place;
     const side = world.gender === "female" ? 1 : -1;
-    const atSwing = p === 4,
+    const atSwing = world.riding,
       atDance = p === 3,
       atGallery = p === 1;
     const action =
       world.action && stamp - world.action.at < 4200 ? world.action.n : -1;
     const paired = action >= 0;
-    const holding = !!world.holdingHands && !atSwing && !paired;
+    const holding = !!world.holdingHands && !world.riders[0] && !paired;
     move(Math.min(dt, 0.06), ms);
 
-    seat += ([0, 0.25, 0.48, 0.72][world.speed] - seat) * dt * 3;
-    const angle =
-      seat *
-      sin(
-        (stamp - (world.speedAt || world.created || 0)) *
-          0.001 *
-          [0, 1.25, 1.85, 2.4][world.speed],
-      );
-    swing.rotation.x = angle;
+    if (!atGallery) turnWheel(stamp);
 
     people.forEach((person, i) => {
+      if (world.riders[i]) {
+        person.stride = 0;
+        person.root.position.copy(seatPoint);
+        return;
+      }
       if (holding && i === 1) person.target.copy(people[0].target);
       const dist = person.root.position.distanceTo(person.target);
-      const walking = dist > 0.045 && !atSwing && !paired;
+      const walking = dist > 0.045 && !paired;
       if (walking) {
         const next = Math.atan2(
           person.target.x - person.root.position.x,
@@ -874,7 +973,8 @@ export function island(root, send, host, world, now) {
         ((walking ? 1 : 0) - person.stride) * (1 - Math.exp(-dt * 14));
       person.walk += dt * 11;
       const isLocal = i === self;
-      const blend = 1 - Math.exp(-dt * (isLocal && driving ? 18 : isLocal ? 6 : 4));
+      const blend =
+        1 - Math.exp(-dt * (isLocal && driving ? 18 : isLocal ? 6 : 4));
       person.root.position.lerp(
         person.target,
         Math.min(
@@ -885,22 +985,21 @@ export function island(root, send, host, world, now) {
       );
     });
 
-    const together = atSwing || paired || holding;
-    if (atSwing) {
-      couplePos.set(9, 4.1 - 3.51 * cos(angle), -17 - 3.51 * sin(angle));
-    } else if (together) {
-      couplePos.copy(people[0].root.position);
-      if (holding) people[1].root.position.copy(couplePos);
-    }
+    if (holding || paired)
+      people[1].root.position.copy(people[0].root.position);
     const coupleYaw = holding ? people[0].heading : 0;
 
     people.forEach((person, i) => {
       const { root: pRoot, a, body, head, arms, legs, girl, shadow } = person;
+      const atSwing = world.riders[i],
+        together = atSwing || paired || holding,
+        atDance = world.zones[i] === 3;
       const s = i ? 1 : -1;
       const activeStride = holding ? people[0].stride : person.stride;
       const activeWalk = holding ? people[0].walk : person.walk;
       const isWalking = activeStride > 0.12 && !atSwing && !paired;
       shadow.visible = !atSwing;
+      shadow.position.x = together ? s * 0.48 : 0;
 
       let x = together ? s * 0.49 : 0,
         y = 0,
@@ -940,8 +1039,7 @@ export function island(root, send, host, world, now) {
           z = s * 0.13;
         }
         if (action === 1) {
-          x = s * 0.48;
-          ry = 0;
+          bend = 0.58 * Math.abs(sin(t * 2));
         }
         if (action === 2) {
           if (girl) {
@@ -974,17 +1072,11 @@ export function island(root, send, host, world, now) {
       }
 
       if (together) {
-        pRoot.position.set(
-          couplePos.x + x * cos(coupleYaw) + z * sin(coupleYaw),
-          couplePos.y + y,
-          couplePos.z - x * sin(coupleYaw) + z * cos(coupleYaw),
-        );
-        pRoot.rotation.set(atSwing ? angle : 0, coupleYaw, 0);
+        pRoot.rotation.set(0, coupleYaw, 0);
         a.position.set(
-          0,
-          0.018 * sin(t * 3 + i) +
-            activeStride * 0.052 * Math.abs(sin(activeWalk)),
-          0,
+          x,
+          y + (atSwing ? 0 : activeStride * 0.045 * Math.abs(sin(activeWalk))),
+          z,
         );
       } else {
         pRoot.rotation.set(
@@ -1008,11 +1100,13 @@ export function island(root, send, host, world, now) {
       a.rotation.set(0, ry, action === 2 && girl ? side * 0.9 : 0);
       body.rotation.set(bend, 0, rz);
       head.rotation.z = paired ? -s * 0.15 : 0.036 * sin(t * 1.8);
-      const handHold = holding || action === 1;
+      const handHold = holding;
       arms.forEach((v, j) => {
         const k = j ? 1 : -1;
         v.rotation.set(
-          -ax + activeStride * k * sin(activeWalk) * 0.42,
+          handHold && i !== j
+            ? 0
+            : -ax + activeStride * k * sin(activeWalk) * 0.42,
           0,
           k * (handHold && i !== j ? 0.47 : az),
         );
@@ -1032,11 +1126,15 @@ export function island(root, send, host, world, now) {
     const age = (stamp - world.finale) / 1000;
     fire.forEach((f, i) => {
       const a = (age - i * 0.5) % 3.5;
-      f.visible = age < 20 && age >= 0 && a >= 0 && a < 2.35;
+      f.visible = !atGallery && age < 20 && age >= 0 && a >= 0 && a < 2.35;
       if (f.visible) {
         f.scale.setScalar(0.06 + 2.5 * (1 - Math.exp(-a * 2.8)));
         f.material.opacity = 1 - a / 2.35;
-        f.position.y = 6.65 + sin(i) * 1.95 - a * a * 0.33;
+        if (atSwing)
+          f.position.x = seatPoint.x + (i % 2 ? 1 : -1) * (1 + i * 0.43);
+        else f.position.x = 13 + (i % 2 ? 1 : -1) * (1 + i * 0.66);
+        f.position.y =
+          (atSwing ? seatPoint.y + 4.4 : 7.5) + sin(i) * 1.95 - a * a * 0.33;
       }
       f.userData.trails.forEach((tail, j) => {
         tail.visible = f.visible;
@@ -1046,21 +1144,26 @@ export function island(root, send, host, world, now) {
         tail.material.opacity = f.material.opacity * (0.65 - j * 0.16);
       });
     });
-    const lift = Math.min(
-      1,
-      center.distanceTo(new T.Vector3(...centers[p])) * 0.28,
-    );
-    const ratio = Math.max(1, Math.min(1.56, 0.72 / cam.aspect));
+
+    const ratio = Math.max(1, Math.min(1.56, 0.54 / cam.aspect));
     const framePhoto =
       atGallery && world.inspect && world.photos.length
         ? gallery.slots[world.photo]
         : null;
     focus.copy(center);
-    focus.y = atSwing ? 2.5 : atGallery ? 2.4 : atDance ? 1.5 : 1.94;
+    if (atSwing) focus.copy(seatPoint);
+    focus.y = atSwing
+      ? seatPoint.y + 1.38
+      : atGallery
+        ? 2.4
+        : atDance
+          ? 1.5
+          : 1.94;
     const myPos = people[self].root.position;
-    if (!lift && !atSwing) {
+    if (!atSwing) {
       focus.x = myPos.x;
       focus.z = myPos.z;
+      if (p === 4) focus.y = 5.7;
       if (framePhoto) {
         focus.x = center.x + framePhoto.point.x;
         focus.y = framePhoto.point.y;
@@ -1071,19 +1174,15 @@ export function island(root, send, host, world, now) {
       focus.copy(myPos);
       focus.y = 1.85;
     }
-    aim.lerp(focus, 1 - Math.exp(-dt * 5));
+    aim.lerp(focus, 1 - Math.exp(-dt * (atSwing ? 16 : 5)));
     const viewDistance =
-      (framePhoto
-        ? 5.25
-        : atSwing
-          ? 8.5
-          : atGallery
-            ? 8.4
-            : atDance
-              ? 6.32
-              : 7.8) *
-        ratio +
-      lift * 4;
+      (atSwing
+        ? 5.4
+        : p === 4
+          ? Math.max(12, 8.7 / cam.aspect)
+          : atDance
+            ? 6.32
+            : 7.8) * (p === 4 && !atSwing ? 1 : ratio);
     const desired = atGallery
       ? framePhoto
         ? Math.max(4.85, 3.57 / cam.aspect)
@@ -1093,24 +1192,23 @@ export function island(root, send, host, world, now) {
       : viewDistance;
     pose.distance += (desired - pose.distance) * (1 - Math.exp(-dt * 5));
     const distance = pose.distance;
-    const elevation =
-      (atSwing ? 0.025 : atGallery ? 0.1 : 0.165) + pose.pitch + lift * 0.63;
+    const elevation = (atSwing ? 0.025 : atGallery ? 0.1 : 0.165) + pose.pitch;
     const yaw = framePhoto ? framePhoto.yaw : pose.yaw;
     cam.position
       .copy(aim)
       .add(
-        new T.Vector3(
-          sin(yaw) * cos(elevation),
-          sin(elevation),
-          cos(yaw) * cos(elevation),
-        ).multiplyScalar(distance),
+        cameraOffset
+          .set(
+            sin(yaw) * cos(elevation),
+            sin(elevation),
+            cos(yaw) * cos(elevation),
+          )
+          .multiplyScalar(distance),
       );
     // Clip scenery between the lens and the occupied stage during close-ups.
     cam.near = Math.max(
       0.05,
-      distance -
-        (framePhoto ? 2.1 : atSwing ? 4.2 : atDance ? 5.6 : 3.55) -
-        lift * 14,
+      distance - (framePhoto ? 2.1 : atSwing ? 4.2 : atDance ? 5.6 : 3.55),
     );
     if (atGallery)
       cam.near = Math.max(0.1, distance - (framePhoto ? 1.45 : 2.0));

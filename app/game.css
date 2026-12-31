@@ -449,3 +449,52 @@
   background: #ffffff18;
   border-color: #ffffff33;
 }
+
+.isleMap {
+  display: block;
+  margin: auto;
+  width: min(100%, 32dvh);
+  height: auto;
+}
+.panel .legend {
+  text-align: center;
+  font-size: 13px;
+}
+.controls.seated {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.controls.seated .pill {
+  font-size: 13px;
+  padding: 9px 12px;
+}
+.controls.celebrating {
+  visibility: hidden;
+}
+.wish {
+  background: radial-gradient(ellipse, #130e30eb, transparent 77%);
+}
+@media (max-height: 520px) {
+  .controls.seated {
+    width: 215px;
+    left: auto;
+    right: 10px;
+    transform: none;
+  }
+  .controls.seated .strip button {
+    font-size: 11px;
+    padding: 5px;
+  }
+  .controls.seated .dock button {
+    flex-direction: column;
+  }
+  .wish {
+    top: 19%;
+    padding: 8px;
+  }
+  .wish p {
+    font-size: 16px;
+  }
+}
