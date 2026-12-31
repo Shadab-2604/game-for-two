@@ -601,3 +601,143 @@
     width: 160px;
   }
 }
+
+kbd {
+  display: none;
+}
+@media (pointer: fine) {
+  kbd {
+    display: inline-block;
+    border: 1px solid currentColor;
+    border-radius: 5px;
+    font: 600 12px monospace;
+    padding: 2px 5px;
+  }
+  .game.canWalk .joystick {
+    display: none;
+  }
+}
+.screen {
+  position: absolute;
+  left: 50%;
+  top: var(--screen-center);
+  width: var(--screen-width);
+  height: var(--screen-height);
+  transform: translate(-50%, -50%);
+  background: #110e27;
+}
+.screen iframe,
+.poster {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+}
+.poster {
+  display: flex;
+  flex-direction: column;
+  gap: 6%;
+  background: radial-gradient(ellipse at bottom, #973152, #40173e 54%, #110c26);
+  color: #fff0dd;
+  container-type: inline-size;
+}
+.poster strong {
+  font: italic 600 10cqw var(--serif);
+}
+.poster small {
+  color: var(--gold);
+  letter-spacing: 0.26em;
+  font-size: clamp(10px, 3cqw, 17px);
+}
+.poster span {
+  background: var(--peach);
+  color: #281226;
+  border-radius: 30px;
+  padding: 9px 18px;
+  font-size: clamp(12px, 4cqw, 19px);
+}
+.game[data-cinema="true"] {
+  container-type: size;
+}
+.game[data-cinema="true"] .location {
+  display: none;
+}
+@container (aspect-ratio > 1) {
+  .game[data-cinema="true"] .names {
+    visibility: hidden;
+  }
+  .game[data-cinema="true"] .controls.seated {
+    right: 2%;
+    left: auto;
+    bottom: 12px;
+    width: min(25%, 270px);
+    transform: none;
+    gap: 5px;
+    justify-content: end;
+  }
+  .game[data-cinema="true"] .controls .pill {
+    font-size: 12px;
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+  .game[data-cinema="true"] .dock {
+    width: auto;
+  }
+  .game[data-cinema="true"] .dock button {
+    font-size: 10px;
+    flex-direction: column;
+    padding: 5px;
+  }
+}
+@container (height < 500px) {
+  .game[data-cinema="true"] .controls.seated {
+    width: auto;
+    max-width: 96%;
+    bottom: 6px;
+    right: 2%;
+    align-items: center;
+  }
+  .game[data-cinema="true"] .controls .dock {
+    width: auto;
+  }
+  .game[data-cinema="true"] .controls .dock button {
+    font-size: 0;
+    gap: 0;
+    padding: 8px;
+  }
+  .game[data-cinema="true"] .controls .pill {
+    font-size: 11px;
+    padding: 5px 7px;
+  }
+}
+
+.pcGuide {
+  display: none;
+}
+@media (pointer: fine) and (min-width: 840px) and (min-height: 530px) {
+  .pcGuide {
+    position: absolute;
+    bottom: 24px;
+    left: 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 16px;
+    border-radius: 18px;
+    background: #10132ac9;
+    font-size: 13px;
+    pointer-events: none;
+  }
+  .pcGuide kbd {
+    color: var(--peach);
+    margin-right: 2px;
+  }
+}
+
+.game[data-cinema="true"] .view::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(transparent 60%, #0d0c29c9 82%, #0d0c29);
+}

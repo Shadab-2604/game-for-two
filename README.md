@@ -14,8 +14,12 @@ Without credentials, accounts and media live in the git-ignored .local-island di
 2. Tap Share in the top right. Send the link privately. The first browser to press Join claims the partner seat for that device. The creator can replace the invitation to revoke access. Sessions use a 30-day cookie.
 3. Walk independently with the touch stick, floor taps, WASD or arrow keys. Drag to look around and double-tap to reset. Walk across the bridges or use Map to jump to a destination. The creator can request Hold hands or Leave hands. The partner approves or declines each request. Approving Hold hands brings the partner to the creator and links travel until release. Both players can use Emotes, Together and Song.
 4. In Gallery, tap a picture or use arrows to approach a frame. Tap the count to see the full image and the footprints to return. The creator can add more photos.
-5. Sangeet shares a YouTube link that opens externally. For in-game playback the creator can upload an MP3 they have permission to share, under 4 MB. Each device starts its own player. Playback continues after closing the song panel.
+5. Sangeet is an open-air theater. Paste an embeddable YouTube link, take a seat, then press Play video on the central screen. Both players share the selection and control playback locally. Each player can stand up independently unless holding hands. For in-game playback the creator can upload an MP3 they have permission to share, under 4 MB. Each device starts its own player. Playback continues after closing the song panel.
 6. At Aasmani Jhula choose Board wheel to ride or Get off to resume walking. Players holding hands board together. The creator chooses the dance, adjusts the Ferris wheel speed and launches fireworks to reveal the wish. An empty message gets a default New Year love note. Close the wish by tapping it. Delete the island from Settings to start over.
+
+## Keyboard controls
+
+Use WASD or arrow keys to walk, Q and R to turn, and C to center the view. E boards or exits the wheel, sits down or stands up at Sangeet, and enters or leaves the gallery. M opens the map and P opens video selection. The creator can use H to request or cancel a hand change and F to launch fireworks at the wheel. Escape closes the open panel or stops viewing. Click outside the embedded video to return keyboard focus to the game.
 
 ## Vercel
 

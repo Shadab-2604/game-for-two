@@ -25,6 +25,7 @@ import {
   Footprints,
 } from "lucide-react";
 import { api, upload } from "./client";
+import { videoId } from "../lib/video.mjs";
 import { island } from "./island";
 import {
   centers,
@@ -61,6 +62,8 @@ const sample = {
     jumps: [0, 0],
     zones: [0, 0],
     riders: [false, false],
+    seats: [false, false],
+    watching: false,
     frames: [null, null],
     position: [0, 0],
     positions: [
@@ -137,9 +140,10 @@ export default function Game({ demo, initial, exit }) {
     if (demo) {
       const next = structuredClone(w),
         at = Date.now();
-      if (["place", "ride", "walk"].includes(op)) {
+      if (["place", "ride", "seat", "walk"].includes(op)) {
         travel(next, 0, d);
-        if (op === "place" && !next.holdingHands) travel(next, 1, d);
+        if (["place", "ride", "seat"].includes(op) && !next.holdingHands)
+          travel(next, 1, d);
       } else if (op === "holdAsk") {
         next.holdingHands = true;
         follow(next);
@@ -155,22 +159,8 @@ export default function Game({ demo, initial, exit }) {
       else if (op === "action") next.action = { n, at };
       else if (op === "finale") next.finale = at;
       else if (op === "song") {
-        try {
-          const url = new URL(d.song);
-          if (
-            ![
-              "youtu.be",
-              "youtube.com",
-              "www.youtube.com",
-              "music.youtube.com",
-            ].includes(url.hostname) ||
-            url.protocol !== "https:"
-          )
-            throw Error();
-          next.song = url.href;
-        } catch {
-          return notice("Enter a YouTube link");
-        }
+        if (!videoId(d.song)) return notice("Enter a YouTube video link");
+        next.song = d.song;
       } else next[op] = n;
       Object.assign(next, view(next, 0));
       set({ ...state, world: next });
@@ -284,6 +274,55 @@ export default function Game({ demo, initial, exit }) {
   }
   const age = clock - w.finale,
     show = w.finale && age > 2700 && age < 20000 && hidden !== w.finale;
+  const canLead = host || !w.holdingHands;
+  const video = videoId(w.song);
+  const [playing, play] = useState(null);
+  const movie = w.watching && video && playing === video;
+  useEffect(() => {
+    play(null);
+  }, [w.song, w.watching]);
+  useEffect(() => {
+    function key(e) {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const k = e.key.toLowerCase();
+      if (k === "escape") {
+        if (menu) open("");
+        else if (zoom) enlarge(false);
+        else if (show) hide(w.finale);
+        else if (movie) play(null);
+        else if (w.inspect) cb.current("photo", -1);
+        else if (canLead && (w.riding || w.watching))
+          cb.current(w.riding ? "ride" : "seat");
+        return;
+      }
+      if (
+        menu ||
+        zoom ||
+        show ||
+        e.target.closest?.("input,textarea,select,[contenteditable]")
+      )
+        return;
+      if (k === "m") open("Island map");
+      if (k === "p") open("Sangeet");
+      if (k === "h" && host)
+        cb.current(
+          w.holdingHands
+            ? w.leaveRequest
+              ? "leaveCancel"
+              : "leaveAsk"
+            : w.holdRequest
+              ? "holdCancel"
+              : "holdAsk",
+        );
+      if (k === "f" && p === 4 && host) cb.current("finale");
+      if (k === "e" && canLead) {
+        if (p === 4 || p === 2) cb.current(p === 4 ? "ride" : "seat");
+        if (p === 5 || p === 1) cb.current("place", p === 5 ? 1 : 5);
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [p, menu, zoom, show, w, host, canLead, movie]);
   const picker = (audio) => (
     <label className="drop">
       {audio
@@ -300,12 +339,67 @@ export default function Game({ demo, initial, exit }) {
   return (
     <main
       data-turn={rotation}
+      data-cinema={!!w.watching}
       className={
         "game " +
-        (!w.riding && !w.inspect && (host || !w.holdingHands) ? "canWalk" : "")
+        (!w.watching && !w.riding && !w.inspect && (host || !w.holdingHands)
+          ? "canWalk"
+          : "")
       }
     >
       <div className="view" ref={canvas} />
+      {!w.watching && !w.inspect && !show && (
+        <div className="pcGuide">
+          {canLead && !w.riding && (
+            <span>
+              <kbd>WASD</kbd> Walk
+            </span>
+          )}
+          <span>
+            <kbd>Q</kbd> <kbd>R</kbd> Turn
+          </span>
+          <span>
+            <kbd>M</kbd> Map
+          </span>
+          {p === 4 && host && (
+            <span>
+              <kbd>F</kbd> Fireworks
+            </span>
+          )}
+        </div>
+      )}
+      {w.watching && (
+        <div className="screen">
+          {movie ? (
+            <iframe
+              key={video}
+              src={
+                "https://www.youtube-nocookie.com/embed/" +
+                video +
+                "?playsinline=1&autoplay=1&rel=0"
+              }
+              title="Sangeet theater"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              allowFullScreen
+            />
+          ) : (
+            <button
+              className="poster"
+              aria-label={video ? "Play video" : "Choose a video"}
+              onClick={() => {
+                if (!video) return open("Sangeet");
+                canvas.current.parentElement.querySelector("audio")?.pause();
+                play(video);
+              }}
+            >
+              <small>✦ &nbsp; SANGEET &nbsp; ✦</small>
+              <strong>Under the stars</strong>
+              <span>{video ? "▶  Play video" : "Choose a video"}</span>
+            </button>
+          )}
+        </div>
+      )}
       <div className="joystick" aria-label="Walk" role="group">
         <i />
       </div>
@@ -417,7 +511,7 @@ export default function Game({ demo, initial, exit }) {
       <section
         className={
           "controls" +
-          (w.riding ? " seated" : "") +
+          (w.riding || w.watching ? " seated" : "") +
           (show ? " celebrating" : "")
         }
       >
@@ -512,13 +606,26 @@ export default function Game({ demo, initial, exit }) {
             )}
           </div>
         )}
+        {p === 2 && canLead && (
+          <button className="pill lead" onClick={() => send("seat")}>
+            <kbd aria-hidden="true">E</kbd>
+            {w.watching ? "Stand up" : "Take a seat"}
+          </button>
+        )}
         {p === 2 && (
-          <button className="pill lead" onClick={() => open("Sangeet")}>
-            <Music2 /> Choose a song
+          <button className="pill" onClick={() => open("Sangeet")}>
+            <Music2 />
+            {video ? "Change video" : "Choose video"}
+          </button>
+        )}
+        {movie && (
+          <button className="pill" onClick={() => play(null)}>
+            Stop video
           </button>
         )}
         {p === 4 && (host || !w.holdingHands) && (
           <button className="pill" onClick={() => send("ride")}>
+            <kbd aria-hidden="true">E</kbd>
             {w.riding ? "Get off" : "Board wheel"}
           </button>
         )}
@@ -776,9 +883,11 @@ export default function Game({ demo, initial, exit }) {
                     : "Landscape detected. Left and Right apply when your screen is upright."}
                 </small>
                 <p>
-                  Phone: use the left stick or tap the floor to walk, and drag
-                  to look around. PC: use WASD or Arrow keys or click the floor
-                  to walk, drag to look around, and double-click to reset.{" "}
+                  Walk with the joystick, WASD or arrows. Drag or use Q and R to
+                  turn. Double-click or press C to reset the camera. Press M for
+                  the map, P for Sangeet and E to enter the gallery, take a seat
+                  or board the wheel. Press E again to leave. The creator can
+                  press H for hand requests and F for fireworks.{" "}
                   {host
                     ? "You can also ask to hold hands so your partner walks with you."
                     : "You can walk freely or accept when your partner asks to hold hands."}
@@ -827,24 +936,37 @@ export default function Game({ demo, initial, exit }) {
               ))}
             {menu === "Sangeet" && (
               <>
-                {w.song && (
-                  <a
-                    className="primary"
-                    href={w.song}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                {video && (
+                  <p>
+                    Video ready.{" "}
+                    {w.watching
+                      ? "Choose Play video on the screen."
+                      : "Take a seat at Sangeet to watch."}
+                  </p>
+                )}
+                {video && !w.watching && canLead && (
+                  <button
+                    className="choice"
+                    onClick={() => {
+                      send(p === 2 ? "seat" : "place", 2);
+                      open("");
+                    }}
                   >
-                    Open shared song on YouTube ↗
-                  </a>
+                    {p === 2 ? "Take a seat" : "Go to theater"}
+                  </button>
                 )}
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    send("song", 0, { song: e.target.elements.song.value });
+                    const song = e.target.elements.song.value.trim();
+                    if (!videoId(song))
+                      return notice("Enter a YouTube video link");
+                    send("song", 0, { song });
+                    if (w.watching) open("");
                   }}
                 >
                   <label>
-                    Shared YouTube link
+                    Shared YouTube video or movie link
                     <input
                       key={w.song}
                       type="url"
@@ -857,7 +979,10 @@ export default function Game({ demo, initial, exit }) {
                   <button className="choice">Update for both</button>
                 </form>
                 {host && !demo && picker(true)}
-                <small>Each player starts audio on their own device.</small>
+                <small>
+                  Each player presses play on their own device. If a video
+                  blocks embedding, choose another link.
+                </small>
               </>
             )}
           </div>

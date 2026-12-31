@@ -55,3 +55,14 @@ test("Paired travel, boarding and continuous wheel phase", () => {
   travel(w, 0, { op: "ride" });
   assert.deepEqual(w.riders, [false, false]);
 });
+
+test("Theater seats follow hand approval, independent seats survive partner travel", () => {
+  const w = { place: 2, holdingHands: true };
+  travel(w, 0, { op: "seat" });
+  assert.deepEqual(w.seats, [true, true]);
+  w.holdingHands = false;
+  travel(w, 0, { op: "place", n: 4 });
+  assert.deepEqual(w.seats, [false, true]);
+  travel(w, 1, { op: "seat" });
+  assert.equal(view(w, 1).watching, false);
+});

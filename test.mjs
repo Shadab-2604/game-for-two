@@ -179,9 +179,26 @@ try {
         .locator("input[type=url]")
         .fill("https://youtu.be/abcdefghijk");
       await click(guest, "Update for both");
-      await guest.locator(".panel a").waitFor();
+      await guest.getByText(/Video ready/).waitFor();
       await click(guest, "Close");
+      await host.keyboard.press("e");
+      await click(guest, "Take a seat");
+      await guest.locator(".poster").waitFor();
+      await host.locator(".poster").waitFor();
       await shot("sangeet");
+      assert.deepEqual((await read(host)).world.seats, [true, true]);
+      await host.route("https://www.youtube-nocookie.com/**", (r) =>
+        r.fulfill({ contentType: "text/html", body: "<p>Test player</p>" }),
+      );
+      await host.locator(".poster").click();
+      assert.match(
+        await host.locator(".screen iframe").getAttribute("src"),
+        /embed\/abcdefghijk/,
+      );
+      await click(host, "Stop video");
+      await click(host, "Stand up");
+      await host.locator(".poster").waitFor({ state: "hidden" });
+      assert.deepEqual((await read(host)).world.seats, [false, true]);
       assert.match((await read(host)).world.song, /abcdefghijk/);
     }
     if (name === "Dance Area") {
@@ -200,7 +217,10 @@ try {
       await shot("wheel");
       await click(host, "Board wheel");
       await click(guest, "Board wheel");
-      await click(host, "Get off");
+      await host
+        .getByRole("button", { name: "Get off", exact: true })
+        .waitFor();
+      await host.keyboard.press("e");
       await click(host, "Board wheel");
       await click(host, "Sky high");
       await shot("swing");

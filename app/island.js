@@ -302,7 +302,7 @@ export function island(root, send, host, world, now) {
       if (j % 5 === 0) lantern(g, u, 1, v);
     }
     for (let side of [-1, 1]) {
-      tree(g, side * 7.1, -3.1, 1.05);
+      tree(g, side * (i === 2 ? 8.5 : 7.1), -3.1, i === 2 ? 0.78 : 1.05);
       tree(g, side * 4, 7.6, 0.79);
       for (let z of [-1, 1, 3]) {
         cyl(g, wood, side * 3.75, 0.55, z, 0.1, 1.1);
@@ -398,23 +398,58 @@ export function island(root, send, host, world, now) {
     }
 
   const music = sites[2];
-  for (let x of [-2, 2]) {
-    box(music, dark, x, 1.27, -1.7, 1.33, 2.5, 0.78);
-    for (let y of [0.79, 1.8]) {
-      let m = cyl(music, brass, x, y, -1.29, 0.49, 0.08);
-      m.rotation.x = pi / 2;
-      m = cyl(music, 0x201439, x, y, -1.22, 0.43, 0.09);
-      m.rotation.x = pi / 2;
-      ball(music, rose, x, y, -1.16, 0.22, 0.22, 0.06);
-    }
-  }
-  sign(music, "Sangeet", 0, 3.55, -2, 3.5, 0.72);
+  // Open-air cinema. The frame and screen share a projection in the seated view.
+  const screenFrame = group(scene, 18, 4.65, -11);
+  box(screenFrame, dark, 0, 0, -0.22, 8.46, 4.94, 0.34);
+  box(screenFrame, brass, 0, 0, -0.032, 8.16, 4.66, 0.055);
+  box(screenFrame, 0x170f30, 0, 0, 0, 8, 4.5, 0.03);
+  const title = sign(screenFrame, "Sangeet", 0, 0, 0.04, 5.7, 1.25);
   const bars = [];
   for (let j = -8; j <= 8; j++)
     bars.push(
-      box(scene, j % 2 ? gold : rose, 18 + j * 0.15, 1.7, -9, 0.1, 1, 0.1),
+      box(
+        screenFrame,
+        j % 2 ? gold : rose,
+        j * 0.23,
+        -1.3,
+        0.05,
+        0.12,
+        0.3,
+        0.05,
+      ),
     );
-  for (const k of [2, 3]) {
+  for (const s of [-1, 1]) {
+    const x = s * 5.03;
+    box(music, wood, s * 3.78, 3.43, -4.28, 0.28, 6.75, 0.34);
+    box(music, dark, x, 2.43, -4.24, 1.45, 4.78, 0.96);
+    box(music, brass, x, 2.43, -3.73, 1.34, 4.64, 0.08);
+    box(music, 0x171028, x, 2.43, -3.66, 1.26, 4.55, 0.07);
+    for (const y of [1.12, 2.56, 3.86]) {
+      const r = y > 3 ? 0.36 : 0.54;
+      for (const [z, rad, color] of [
+        [-3.59, r, rose],
+        [-3.53, r * 0.9, 0x392b49],
+        [-3.46, r * 0.5, dark],
+        [-3.4, r * 0.32, gold],
+      ])
+        cyl(music, color, x, y, z, rad, 0.075, 24).rotation.x = pi / 2;
+    }
+    lantern(music, x, 5.16, -4, 0.25);
+    const chair = group(music, s * 0.79, 0, 1.45);
+    box(chair, dark, 0, 0.29, 0, 1.41, 0.5, 1.14);
+    box(chair, 0xb03359, 0, 0.57, 0, 1.31, 0.26, 1.06);
+    box(chair, 0xa12b53, 0, 0.99, 0.49, 1.38, 0.87, 0.24);
+    box(chair, 0xee7991, 0, 1.41, 0.49, 1.38, 0.08, 0.24);
+    for (const x of [-0.61, 0.61]) {
+      box(chair, wood, x, 0.73, 0, 0.16, 0.58, 1.09);
+      box(chair, brass, x, 1.02, 0, 0.18, 0.045, 1.09);
+    }
+    for (let k = 0; k < 5; k++) lantern(music, s * 2.48, 0.33, k - 1, 0.13);
+  }
+  string(music, -5.9, 8.6, -4, 11.8);
+  for (const side of [-1, 1]) cyl(music, wood, side * 5.9, 4.3, -4, 0.075, 8.6);
+  {
+    const k = 3;
     let g = sites[k];
     for (let i = 0; i < 8; i++) {
       const a = (pi * i) / 4;
@@ -424,7 +459,7 @@ export function island(root, send, host, world, now) {
       }
       beam(g, brass, [4 * cos(a), 4.36, 4 * sin(a)], [0, 5.9, 0], 0.08);
     }
-    cyl(g, k === 3 ? 0xaa4165 : 0x484479, 0, 5.24, 0, 5, 1.66, 8, 0.05);
+    cyl(g, 0xaa4165, 0, 5.24, 0, 5, 1.66, 8, 0.05);
     cyl(g, brass, 0, 4.4, 0, 5.08, 0.12, 8);
     string(g, -3.8, 4.28, -1, 7.6);
   }
@@ -723,7 +758,10 @@ export function island(root, send, host, world, now) {
     lastSync = 0,
     driving = false;
   const canControl = () =>
-    !world.riding && !world.inspect && (host || !world.holdingHands);
+    !world.watching &&
+    !world.riding &&
+    !world.inspect &&
+    (host || !world.holdingHands);
   function publish() {
     const [x, , z] = centerOf(world.place);
     const myTarget = people[self].target;
@@ -774,6 +812,26 @@ export function island(root, send, host, world, now) {
   };
   const down = (e) => {
     if (
+      e.ctrlKey ||
+      e.altKey ||
+      e.metaKey ||
+      e.target.matches("input,textarea,select,[contenteditable]") ||
+      root.parentElement.querySelector(".overlay")
+    )
+      return;
+    const k = e.key.toLowerCase();
+    if (!world.watching && !world.inspect) {
+      if (k === "c") {
+        gsap.to(pose, { yaw: 0, pitch: 0, duration: 0.35 });
+        return;
+      }
+      if (k === "q" || k === "r") {
+        gsap.killTweensOf(pose);
+        keys.add(k);
+        return;
+      }
+    }
+    if (
       canControl() &&
       !e.target.matches("input,textarea") &&
       !root.parentElement.querySelector(".overlay") &&
@@ -798,6 +856,7 @@ export function island(root, send, host, world, now) {
   window.addEventListener("blur", reset);
   document.addEventListener("visibilitychange", reset);
   function move(dt, ms) {
+    pose.yaw += dt * 1.85 * (Number(keys.has("q")) - Number(keys.has("r")));
     if (!canControl()) {
       if (driving) stop(false);
       return;
@@ -840,7 +899,7 @@ export function island(root, send, host, world, now) {
     }
   }
   canvas.onpointerdown = (e) => {
-    if (drag) return;
+    if (drag || world.watching) return;
     gsap.killTweensOf(pose);
     canvas.setPointerCapture(e.pointerId);
     drag = [...localPoint(e), pose.yaw, pose.pitch, e.pointerId];
@@ -890,6 +949,23 @@ export function island(root, send, host, world, now) {
     const { clientWidth: w, clientHeight: h } = root;
     cam.aspect = w / h;
     cam.fov = w < h ? 72 : 54;
+    cam.clearViewOffset();
+    screenFrame.scale.y = 1;
+    title.visible = !world.watching;
+    if (world.watching) {
+      const width = Math.round(Math.max(200, Math.min(w * 0.68, h * 0.91)));
+      const height = Math.max(200, Math.round((width * 9) / 16));
+      const cy = Math.round(
+        Math.max(height / 2 + 12, h * (w < h ? 0.39 : 0.345)),
+      );
+      screenFrame.scale.y = (height * 8) / (width * 4.5);
+      cam.fov = T.MathUtils.radToDeg(2 * Math.atan((h * 4) / (20 * width)));
+      cam.setViewOffset(w, h, 0, h / 2 - cy, w, h);
+      const style = root.parentElement.style;
+      style.setProperty("--screen-width", width + "px");
+      style.setProperty("--screen-height", height + "px");
+      style.setProperty("--screen-center", cy + "px");
+    }
     cam.updateProjectionMatrix();
     renderer.setPixelRatio(
       Math.min(devicePixelRatio, 1.5, Math.sqrt(2100000 / (w * h))),
@@ -904,6 +980,7 @@ export function island(root, send, host, world, now) {
       travel =
         indoor !== (world.place === 1) ||
         w.riding !== world.riding ||
+        w.watching !== world.watching ||
         w.holdingHands !== world.holdingHands ||
         w.jumps?.[self] !== world.jumps?.[self];
     if (travel || w.inspect !== world.inspect || w.finale !== world.finale) {
@@ -913,7 +990,9 @@ export function island(root, send, host, world, now) {
       holdUntil = 0;
       drag = null;
     }
+    const cinemaChanged = w.watching !== world.watching;
     world = w;
+    if (cinemaChanged) resize();
     outdoors.visible = !indoor;
     gallery.hall.visible = indoor;
     if (indoor) gallery.hang(w.photos);
@@ -958,12 +1037,18 @@ export function island(root, send, host, world, now) {
     const action =
       world.action && stamp - world.action.at < 4200 ? world.action.n : -1;
     const paired = action >= 0;
-    const holding = !!world.holdingHands && !world.riders[0] && !paired;
+    const holding =
+      !!world.holdingHands && !world.riders[0] && !world.seats[0] && !paired;
     move(Math.min(dt, 0.06), ms);
 
     if (!atGallery) turnWheel(stamp);
 
     people.forEach((person, i) => {
+      if (world.seats[i]) {
+        person.stride = 0;
+        person.root.position.set(18 + (i ? 0.79 : -0.79), 0.09, -5.55);
+        return;
+      }
       if (world.riders[i]) {
         person.stride = 0;
         person.root.position.copy(seatPoint);
@@ -1003,7 +1088,8 @@ export function island(root, send, host, world, now) {
 
     people.forEach((person, i) => {
       const { root: pRoot, a, body, head, arms, legs, girl, shadow } = person;
-      const atSwing = world.riders[i],
+      const sitting = world.seats[i],
+        atSwing = world.riders[i] || sitting,
         together = atSwing || paired || holding,
         atDance = world.zones[i] === 3;
       const s = i ? 1 : -1;
@@ -1013,7 +1099,7 @@ export function island(root, send, host, world, now) {
       shadow.visible = !atSwing;
       shadow.position.x = together ? s * 0.48 : 0;
 
-      let x = together ? s * 0.49 : 0,
+      let x = together && !sitting ? s * 0.49 : 0,
         y = 0,
         z = 0,
         ry = 0,
@@ -1084,7 +1170,7 @@ export function island(root, send, host, world, now) {
       }
 
       if (together) {
-        pRoot.rotation.set(0, coupleYaw, 0);
+        pRoot.rotation.set(0, sitting ? pi : coupleYaw, 0);
         a.position.set(
           x,
           y + (atSwing ? 0 : activeStride * 0.045 * Math.abs(sin(activeWalk))),
@@ -1132,8 +1218,8 @@ export function island(root, send, host, world, now) {
       });
     });
     bars.forEach((bar, i) => {
-      bar.scale.y = 0.35 + 1.8 * Math.abs(sin(t * 2.8 + i * 0.63));
-      bar.position.y = 0.65 + bar.scale.y / 2;
+      bar.visible = !world.watching;
+      bar.scale.y = 0.36 + 0.94 * Math.abs(sin(t * 2.8 + i * 0.63));
     });
     const age = (stamp - world.finale) / 1000;
     fire.forEach((f, i) => {
@@ -1176,6 +1262,7 @@ export function island(root, send, host, world, now) {
       focus.x = myPos.x;
       focus.z = myPos.z;
       if (p === 4) focus.y = 5.7;
+      if (p === 2) focus.y = 2.7;
       if (framePhoto) {
         focus.x = center.x + framePhoto.point.x;
         focus.y = framePhoto.point.y;
@@ -1224,8 +1311,12 @@ export function island(root, send, host, world, now) {
     );
     if (atGallery)
       cam.near = Math.max(0.1, distance - (framePhoto ? 1.45 : 2.0));
+    if (world.watching) {
+      cam.position.set(18, 4.65, 9);
+      cam.near = 11.2;
+      cam.rotation.set(0, 0, 0);
+    } else cam.lookAt(aim);
     cam.updateProjectionMatrix();
-    cam.lookAt(aim);
     sky.position.copy(cam.position);
     flies.position.set(myPos.x, 0.5 * sin(t), myPos.z);
     warm.position.copy(people[self].root.position);
