@@ -1,5 +1,6 @@
 import { landmarks, makeBalloon, flightPosition, heartShow } from "./skyline";
 import { museum } from "./museum";
+import { playStep } from "./sound";
 import {
   constrain,
   floorTarget,
@@ -746,6 +747,7 @@ export function island(root, send, host, world, now) {
   let drag,
     frame,
     last = 0,
+    lastStep = 0,
     disposed = false;
   const cameraOffset = new T.Vector3();
   const floor = new T.Plane(new T.Vector3(0, 1, 0), -0.1),
@@ -1163,6 +1165,16 @@ export function island(root, send, host, world, now) {
       const activeStride = holding ? people[0].stride : person.stride;
       const activeWalk = holding ? people[0].walk : person.walk;
       const isWalking = activeStride > 0.12 && !atSwing && !paired;
+      if (
+        i === self &&
+        isWalking &&
+        activeStride > 0.35 &&
+        !world.airborne[i] &&
+        ms - lastStep > 380
+      ) {
+        lastStep = ms;
+        playStep();
+      }
       shadow.visible = !atSwing && !world.airborne[i];
       shadow.position.x = together ? s * 0.48 : 0;
 

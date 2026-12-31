@@ -32,8 +32,12 @@ import {
   unlockAudio,
   playFireworksShow,
   playApprove,
+  playRequest,
   playEmote,
   playTravel,
+  playPhoto,
+  playBalloon,
+  playAction,
   setMuted,
 } from "./sound";
 import { island } from "./island";
@@ -333,6 +337,12 @@ export default function Game({ demo, initial, exit }) {
     hearts: w.hearts?.at,
     place: w.place,
     holding: w.holdingHands,
+    holdReq: w.holdRequest?.at || 0,
+    leaveReq: w.leaveRequest?.at || 0,
+    action: w.action?.at || 0,
+    flying: !!w.flying,
+    photo: w.photo,
+    inspect: !!w.inspect,
     emotes: (w.emotes || []).map((e) => e?.at || 0),
   });
   useEffect(() => {
@@ -356,7 +366,17 @@ export default function Game({ demo, initial, exit }) {
     )
       playFireworksShow(4);
     if (w.place !== prev.place) playTravel();
-    if (w.holdingHands && !prev.holding) playApprove();
+    if (w.holdingHands !== prev.holding) playApprove();
+    if (
+      (w.holdRequest?.at && w.holdRequest.at !== prev.holdReq) ||
+      (w.leaveRequest?.at && w.leaveRequest.at !== prev.leaveReq)
+    )
+      playRequest();
+    if (w.action?.at && w.action.at !== prev.action && nowMs - w.action.at < 4000)
+      playAction(w.action.n);
+    if (!!w.flying !== prev.flying) playBalloon();
+    if ((w.inspect && !prev.inspect) || (w.inspect && w.photo !== prev.photo))
+      playPhoto();
     (w.emotes || []).forEach((e, i) => {
       if (e?.at && e.at !== prev.emotes[i] && nowMs - e.at < 3500)
         playEmote();
@@ -366,9 +386,27 @@ export default function Game({ demo, initial, exit }) {
       hearts: w.hearts?.at,
       place: w.place,
       holding: w.holdingHands,
+      holdReq: w.holdRequest?.at || 0,
+      leaveReq: w.leaveRequest?.at || 0,
+      action: w.action?.at || 0,
+      flying: !!w.flying,
+      photo: w.photo,
+      inspect: !!w.inspect,
       emotes: (w.emotes || []).map((e) => e?.at || 0),
     };
-  }, [w.finale, w.hearts?.at, w.place, w.holdingHands, w.emotes]);
+  }, [
+    w.finale,
+    w.hearts?.at,
+    w.place,
+    w.holdingHands,
+    w.holdRequest?.at,
+    w.leaveRequest?.at,
+    w.action?.at,
+    w.flying,
+    w.photo,
+    w.inspect,
+    w.emotes,
+  ]);
   useEffect(() => {
     play(null);
     lastSeq.current = 0;
