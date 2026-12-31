@@ -38,7 +38,12 @@ import {
   playPhoto,
   playBalloon,
   playAction,
+  playSeat,
+  playSwing,
+  playClick,
   setMuted,
+  setMusicEnabled,
+  setMusicPaused,
 } from "./sound";
 import { island } from "./island";
 import {
@@ -324,6 +329,8 @@ export default function Game({ demo, initial, exit }) {
   const synced = w.playback && w.playback.video === video ? w.playback : null;
   const [playing, play] = useState(null);
   const [soundOff, setSoundOff] = useState(false);
+  const [musicOn, setMusicOn] = useState(true);
+  const [audioPlaying, setAudioPlaying] = useState(false);
   const movie = w.watching && video && playing === video;
   const iframeRef = useRef(null);
   const playerRef = useRef(null);
@@ -343,28 +350,53 @@ export default function Game({ demo, initial, exit }) {
     flying: !!w.flying,
     photo: w.photo,
     inspect: !!w.inspect,
+    watching: !!w.watching,
+    riding: !!w.riding,
+    speed: w.speed,
     emotes: (w.emotes || []).map((e) => e?.at || 0),
   });
   useEffect(() => {
+    try {
+      const savedSfx = localStorage.getItem("isle-sfx");
+      const savedMusic = localStorage.getItem("isle-music");
+      if (savedSfx === "0") {
+        setSoundOff(true);
+        setMuted(true);
+      }
+      if (savedMusic === "0") {
+        setMusicOn(false);
+        setMusicEnabled(false);
+      }
+    } catch {}
     const unlock = () => unlockAudio();
+    const vis = () => setMusicPaused(document.hidden || movie || audioPlaying);
     window.addEventListener("pointerdown", unlock, { passive: true });
     window.addEventListener("keydown", unlock, { passive: true });
+    document.addEventListener("visibilitychange", vis);
     return () => {
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
+      document.removeEventListener("visibilitychange", vis);
+      setMusicPaused(true);
     };
   }, []);
+  useEffect(() => {
+    setMusicPaused(movie || audioPlaying);
+  }, [movie, audioPlaying]);
+  useEffect(() => {
+    if (menu) playClick();
+  }, [menu]);
   useEffect(() => {
     const prev = prevSfx.current;
     const nowMs = Date.now() + offset.current;
     if (w.finale && w.finale !== prev.finale && nowMs - w.finale < 6000)
-      playFireworksShow(6);
+      playFireworksShow(8);
     if (
       w.hearts?.at &&
       w.hearts.at !== prev.hearts &&
       nowMs - w.hearts.at < 6000
     )
-      playFireworksShow(4);
+      playFireworksShow(5);
     if (w.place !== prev.place) playTravel();
     if (w.holdingHands !== prev.holding) playApprove();
     if (
@@ -375,6 +407,9 @@ export default function Game({ demo, initial, exit }) {
     if (w.action?.at && w.action.at !== prev.action && nowMs - w.action.at < 4000)
       playAction(w.action.n);
     if (!!w.flying !== prev.flying) playBalloon();
+    if (!!w.watching !== prev.watching || !!w.riding !== prev.riding)
+      playSeat();
+    if (w.speed !== prev.speed) playSwing();
     if ((w.inspect && !prev.inspect) || (w.inspect && w.photo !== prev.photo))
       playPhoto();
     (w.emotes || []).forEach((e, i) => {
@@ -392,6 +427,9 @@ export default function Game({ demo, initial, exit }) {
       flying: !!w.flying,
       photo: w.photo,
       inspect: !!w.inspect,
+      watching: !!w.watching,
+      riding: !!w.riding,
+      speed: w.speed,
       emotes: (w.emotes || []).map((e) => e?.at || 0),
     };
   }, [
@@ -405,6 +443,9 @@ export default function Game({ demo, initial, exit }) {
     w.flying,
     w.photo,
     w.inspect,
+    w.watching,
+    w.riding,
+    w.speed,
     w.emotes,
   ]);
   useEffect(() => {
@@ -1021,6 +1062,9 @@ export default function Game({ demo, initial, exit }) {
           controls
           loop
           src={w.audio}
+          onPlay={() => setAudioPlaying(true)}
+          onPause={() => setAudioPlaying(false)}
+          onEnded={() => setAudioPlaying(false)}
         />
       )}
       {menu && (
@@ -1256,9 +1300,25 @@ export default function Game({ demo, initial, exit }) {
                 <button
                   className="choice"
                   onClick={() => {
+                    const next = !musicOn;
+                    setMusicOn(next);
+                    setMusicEnabled(next);
+                    try {
+                      localStorage.setItem("isle-music", next ? "1" : "0");
+                    } catch {}
+                  }}
+                >
+                  Background music: {musicOn ? "On" : "Off"}
+                </button>
+                <button
+                  className="choice"
+                  onClick={() => {
                     const next = !soundOff;
                     setSoundOff(next);
                     setMuted(next);
+                    try {
+                      localStorage.setItem("isle-sfx", next ? "0" : "1");
+                    } catch {}
                   }}
                 >
                   Sound effects: {soundOff ? "Off" : "On"}

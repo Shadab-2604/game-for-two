@@ -296,6 +296,14 @@ try {
     }
     console.log(name, "passed");
   }
+  await click(host, "Settings");
+  await click(host, "Background music: On");
+  await host.getByRole("button", { name: "Background music: Off", exact: true }).waitFor();
+  await click(host, "Background music: Off");
+  await click(host, "Sound effects: On");
+  await host.getByRole("button", { name: "Sound effects: Off", exact: true }).waitFor();
+  await click(host, "Sound effects: Off");
+  await click(host, "Close");
   assert.deepEqual(errors, []);
   console.log("Two-player test passed");
 } catch (error) {
