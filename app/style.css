@@ -1,0 +1,429 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #0a0e27;
+  color: #fffbf5;
+  font:
+    400 15px "DM Sans",
+    sans-serif;
+  --peach: #ffc2b8;
+  --gold: #ffe1a2;
+  --line: #ffebf32b;
+  --serif: "Cormorant Garamond", serif;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button,
+a,
+.drop {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button,
+a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: inherit;
+  background: none;
+  border: 0;
+  text-decoration: none;
+  padding: 0;
+  transition: 0.2s;
+}
+button:hover,
+a:hover {
+  filter: brightness(1.12);
+  color: white;
+}
+button:active {
+  scale: 0.97;
+}
+button:disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--gold);
+}
+svg {
+  height: 19px;
+  width: 19px;
+  flex: none;
+  stroke-width: 1.7;
+}
+.welcome {
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 94px 7vw 54px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.art,
+.stardust {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background:
+    linear-gradient(90deg, transparent 42%, #070c2894 98%),
+    url(/isle.png) center/cover;
+}
+.stardust {
+  background:
+    radial-gradient(circle, #fff9dd 1px, transparent 1.6px) 0 0/137px 163px,
+    radial-gradient(circle, #ffd7af 1px, transparent 2px) 32px 53px/223px 181px;
+  animation: drift 10s ease-in-out infinite alternate;
+  z-index: -1;
+  pointer-events: none;
+}
+@keyframes drift {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    transform: translate(14px, -40px);
+    opacity: 0.85;
+  }
+}
+header {
+  position: absolute;
+  inset: max(26px, env(safe-area-inset-top)) 5% auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 2;
+}
+.brand {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  text-shadow: 0 2px 10px #05082c;
+  font: 600 29px var(--serif);
+}
+.brand svg {
+  color: var(--gold);
+  width: 26px;
+  height: 26px;
+  transform: rotate(-20deg);
+}
+.ghost,
+.pill,
+.dock,
+.panel,
+.card,
+.strip {
+  background: linear-gradient(145deg, #262849d9, #0c112dd9);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(22px);
+  box-shadow: 0 12px 52px #03031942;
+}
+.ghost,
+.pill {
+  padding: 11px 19px;
+  border-radius: 32px;
+  font-size: 14px;
+}
+.card {
+  border-radius: 32px;
+  width: min(450px, 100%);
+  padding: 39px 36px 27px;
+  text-align: center;
+  box-shadow:
+    inset 0 1px #ffe4cf24,
+    0 24px 95px #03031966;
+}
+.eyebrow {
+  font-size: 11px;
+  letter-spacing: 3px;
+  color: var(--gold);
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  justify-content: center;
+  font-weight: 600;
+}
+.eyebrow i {
+  width: 32px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #ffe1a299);
+}
+.eyebrow i:last-child {
+  transform: rotate(180deg);
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  font-family: var(--serif);
+  font-weight: 600;
+  line-height: 1.08;
+}
+h1 {
+  font-size: clamp(44px, 4.3vw, 66px);
+  margin: 15px 0 6px;
+  letter-spacing: -0.045em;
+}
+em {
+  color: var(--peach);
+}
+p,
+small {
+  color: #d2d1e4;
+  line-height: 1.55;
+}
+.card form,
+.panel form {
+  display: grid;
+  gap: 15px;
+  margin-top: 29px;
+  text-align: left;
+  animation: arrive 0.45s both;
+}
+@keyframes arrive {
+  from {
+    transform: translateY(8px);
+    opacity: 0.15;
+  }
+}
+label {
+  font-size: 13px;
+  font-weight: 600;
+  display: block;
+}
+input,
+textarea {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  margin-top: 8px;
+  border-radius: 13px;
+  padding: 14px 12px;
+  border: 1px solid var(--line);
+  background: #08092273;
+  font-size: 16px;
+  font-weight: 400;
+  outline: none;
+}
+textarea {
+  resize: vertical;
+  min-height: 82px;
+}
+input::placeholder,
+textarea::placeholder {
+  font-size: 14px;
+  color: #a1a1bd;
+}
+input:focus,
+textarea:focus {
+  border-color: var(--peach);
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 19px;
+  position: relative;
+  margin-bottom: 4px;
+}
+.love {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  color: var(--peach);
+  width: 13px;
+  height: 13px;
+}
+.seg {
+  display: flex;
+  gap: 8px;
+  margin-top: -7px;
+}
+.seg button,
+.choice {
+  flex: 1;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  padding: 12px 7px;
+  font-size: 14px;
+  background: #14153270;
+}
+.seg button[aria-pressed="true"],
+.selected,
+.choice:hover {
+  background: #ffaeae21;
+  border-color: #ffc0b2a8;
+  color: #ffccbe;
+}
+.primary {
+  background: linear-gradient(100deg, #ffb3ae, #ffd5ae);
+  color: #381a30;
+  font-weight: 600;
+  width: 100%;
+  padding: 16px;
+  border-radius: 15px;
+  margin-top: 7px;
+  box-shadow: 0 6px 28px #ff899d24;
+}
+.primary:hover {
+  color: #31132a;
+}
+.quiet {
+  margin: 20px 0 0;
+  color: #e1deef;
+  font-size: 14px;
+}
+.quiet svg {
+  height: 14px;
+  width: 14px;
+  color: var(--peach);
+}
+.steps {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin-top: 25px;
+}
+.steps b {
+  background: #ffffff47;
+  width: 6px;
+  height: 6px;
+  border-radius: 5px;
+}
+.steps .on {
+  background: var(--peach);
+  width: 21px;
+}
+.drop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px;
+  border: 1px dashed #ffcfb77a;
+  color: var(--peach);
+  border-radius: 12px;
+  position: relative;
+}
+.drop input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  margin: 0;
+}
+[role="alert"] {
+  color: #ffb399;
+}
+.loading {
+  height: 100dvh;
+  display: grid;
+  place-items: center;
+  font: 600 32px var(--serif);
+}
+@media (max-width: 900px) {
+  .welcome {
+    padding-right: 4vw;
+  }
+  .card {
+    width: min(396px, 100%);
+    padding: 27px 22px;
+  }
+  .art {
+    background-position: 35% center;
+  }
+}
+@media (max-width: 710px) and (orientation: portrait) {
+  .welcome {
+    align-items: flex-end;
+    justify-content: center;
+    padding: clamp(250px, 42svh, 470px) 12px
+      max(18px, env(safe-area-inset-bottom));
+  }
+  .art {
+    height: clamp(340px, 55svh, 640px);
+    background:
+      linear-gradient(
+        0deg,
+        #0a0e27,
+        transparent 22%,
+        transparent 80%,
+        #08081b73
+      ),
+      url(/isle.png) 30% center/cover;
+  }
+  .card {
+    padding: 22px 18px 17px;
+    border-radius: 25px;
+  }
+  .card form {
+    margin-top: 19px;
+    gap: 11px;
+  }
+  .eyebrow {
+    font-size: 10px;
+  }
+  .steps,
+  .quiet {
+    margin-top: 16px;
+  }
+  h1 {
+    margin-top: 9px;
+    font-size: 46px;
+  }
+  .brand {
+    font-size: 23px;
+  }
+  .brand svg {
+    width: 21px;
+  }
+  .ghost {
+    font-size: 13px;
+    padding: 9px 14px;
+  }
+  header {
+    top: max(16px, env(safe-area-inset-top));
+  }
+  .pair {
+    gap: 15px;
+  }
+  .pair input {
+    padding: 12px 8px;
+  }
+  .pair input::placeholder {
+    font-size: 12px;
+  }
+  .card p {
+    font-size: 14px;
+  }
+  .primary {
+    padding: 14px;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .welcome {
+    padding-top: 78px;
+  }
+  header {
+    top: 14px;
+  }
+  .art {
+    position: fixed;
+    background-position: 35% center;
+  }
+}

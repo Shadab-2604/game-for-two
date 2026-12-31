@@ -1,0 +1,634 @@
+"use client";
+import { useState, useEffect, useRef } from "react";
+import {
+  Map,
+  Heart,
+  Smile,
+  Music2,
+  Share2,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  Sparkles,
+  Settings,
+  House,
+  Images,
+  PartyPopper,
+  CloudMoon,
+  Copy,
+  Check,
+  LogOut,
+  Expand,
+  Footprints,
+} from "lucide-react";
+import { api, upload } from "./client";
+import { island } from "./island";
+const places = [
+    "Entrance",
+    "Gallery",
+    "Sangeet",
+    "Dance Area",
+    "Aasmani Jhula",
+  ],
+  icons = [House, Images, Music2, PartyPopper, CloudMoon];
+const dances = ["Slow sway", "Twirl", "Waltz", "Dip"],
+  speeds = ["Still", "Breeze", "Higher", "Sky high"],
+  actions = ["Hug", "Hold hands", "Godi", "High five", "Kiss"],
+  emotes = ["💖", "🥰", "😘", "😂", "🎉"];
+const sample = {
+  role: "host",
+  world: {
+    created: Date.now(),
+    names: ["Aarav", "Meera"],
+    gender: "male",
+    photos: [],
+    message: "Every new year, I’d still choose you.",
+    place: 0,
+    position: [0, 0],
+    dance: 0,
+    speed: 1,
+    emotes: [],
+    photo: 0,
+    song: "",
+    finale: 0,
+  },
+};
+export default function Game({ demo, initial, exit }) {
+  const [state, set] = useState(demo ? sample : initial),
+    [menu, open] = useState(""),
+    [note, toast] = useState(""),
+    [live, online] = useState(false),
+    [clock, tick] = useState(Date.now()),
+    [zoom, enlarge] = useState(false),
+    [loading, load] = useState(true),
+    [fail, failed] = useState(false);
+  const host = state.role === "host",
+    w = state.world,
+    p = w.place,
+    canvas = useRef(null),
+    scene = useRef(),
+    ws = useRef(),
+    timer = useRef(),
+    offset = useRef(0),
+    cb = useRef(),
+    [hidden, hide] = useState(0);
+  const link =
+    typeof window === "undefined"
+      ? ""
+      : location.origin + "/#join=" + state.invite;
+  function notice(s) {
+    toast(s);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => toast(""), 3500);
+  }
+  function receive(s) {
+    if (s.error) return notice(s.error);
+    if (s.pong) return;
+    if (!s.world) return exit(s);
+    offset.current = s.now - Date.now();
+    set((prev) => (prev.version > s.version ? prev : s));
+  }
+  async function send(op, n, extra = {}) {
+    const d = { op, n, ...extra };
+    if (demo) {
+      const next = { ...w },
+        at = Date.now();
+      if (op === "place")
+        Object.assign(next, { place: n, action: null, position: [0, 0] });
+      else if (op === "walk")
+        Object.assign(next, { position: d.pos, action: null });
+      else if (op === "emote") next.emotes = [{ n, at }];
+      else if (op === "action") next.action = { n, at };
+      else if (op === "finale") next.finale = at;
+      else if (op === "song") {
+        try {
+          const url = new URL(d.song);
+          if (
+            ![
+              "youtu.be",
+              "youtube.com",
+              "www.youtube.com",
+              "music.youtube.com",
+            ].includes(url.hostname) ||
+            url.protocol !== "https:"
+          )
+            throw Error();
+          next.song = url.href;
+        } catch {
+          return notice("Enter a YouTube link");
+        }
+      } else next[op] = n;
+      if (op === "speed") next.speedAt = at;
+      if (op === "photo") next.inspect = true;
+      else if (["walk", "place"].includes(op)) next.inspect = false;
+      set({ ...state, world: next });
+      return;
+    }
+    if (ws.current?.readyState === 1) ws.current.send(JSON.stringify(d));
+    else
+      try {
+        receive(await api(d));
+      } catch (e) {
+        notice(e.message);
+      }
+  }
+  cb.current = send;
+  useEffect(() => {
+    let active = true,
+      retry,
+      poll;
+    const interval = setInterval(() => tick(Date.now() + offset.current), 250);
+    function connect() {
+      const socket = new WebSocket(
+        (location.protocol === "https:" ? "wss://" : "ws://") +
+          location.host +
+          "/api/ws",
+      );
+      ws.current = socket;
+      socket.onopen = () => {
+        online(true);
+        clearInterval(poll);
+      };
+      socket.onmessage = (e) => {
+        if (active) receive(JSON.parse(e.data));
+      };
+      socket.onclose = () => {
+        if (active) {
+          online(false);
+          retry = setTimeout(connect, 4000);
+          clearInterval(poll);
+          poll = setInterval(
+            () =>
+              api()
+                .then((s) => active && receive(s))
+                .catch(() => {}),
+            1600,
+          );
+        }
+      };
+    }
+    if (!demo) connect();
+    if (!demo && initial.uploadError)
+      notice("Some photos could not upload. Add them in Gallery.");
+    const ping = setInterval(() => {
+      if (ws.current?.readyState === 1) ws.current.send('{"op":"ping"}');
+    }, 20000);
+    try {
+      scene.current = island(
+        canvas.current,
+        (...a) => cb.current(...a),
+        host,
+        w,
+        () => Date.now() + offset.current,
+      );
+      load(false);
+    } catch (e) {
+      console.error(e);
+      failed(true);
+      load(false);
+    }
+    return () => {
+      active = false;
+      clearTimeout(retry);
+      clearInterval(interval);
+      clearInterval(ping);
+      clearInterval(poll);
+      ws.current?.close();
+      scene.current?.dispose();
+    };
+  }, []);
+  useEffect(() => {
+    scene.current?.update(w);
+  }, [w]);
+  useEffect(() => {
+    enlarge(false);
+    open("");
+  }, [p]);
+  async function manage(op) {
+    try {
+      const s = await api({ op });
+      if (op === "reset") {
+        receive(s);
+        open("Invite");
+      } else exit(s);
+    } catch (e) {
+      notice(e.message);
+    }
+  }
+  async function add(e) {
+    const files = [...e.target.files];
+    try {
+      for (const file of files) {
+        notice("Uploading…");
+        receive(await upload(file));
+      }
+      notice("Saved");
+    } catch (e) {
+      notice(e.message);
+    }
+  }
+  const age = clock - w.finale,
+    show = w.finale && age > 2700 && age < 20000 && hidden !== w.finale;
+  const picker = (audio) => (
+    <label className="drop">
+      {audio
+        ? "Add your own MP3 · Under 4 MB"
+        : "Add photos · " + w.photos.length + " / 15"}
+      <input
+        type="file"
+        accept={audio ? "audio/mpeg" : "image/*"}
+        multiple={!audio}
+        onChange={add}
+      />
+    </label>
+  );
+  return (
+    <main className="game">
+      <div className="view" ref={canvas} />
+      {loading && <div className="loading">Lighting the lanterns…</div>}
+      {fail && (
+        <div className="fallback">3D unavailable. Enable WebGL and reload.</div>
+      )}
+      <div className="hud">
+        <button
+          aria-label="Settings"
+          className="pill round"
+          onClick={() => open("Settings")}
+        >
+          <Settings />
+        </button>
+        <div className="names" title={w.names.join(" & ")}>
+          <h2>
+            {w.names[0]} <em>&</em> {w.names[1]}
+          </h2>
+          <small>
+            {demo
+              ? "Sample island"
+              : (live ? "● Live" : "Connecting") +
+                " · " +
+                (host
+                  ? state.joined
+                    ? "Partner joined"
+                    : "Creator"
+                  : "Partner")}
+          </small>
+        </div>
+        {demo ? (
+          <button
+            className="pill round"
+            aria-label="Exit demo"
+            onClick={() => exit()}
+          >
+            <X />
+          </button>
+        ) : host ? (
+          <button
+            aria-label="Invite"
+            className="pill round"
+            onClick={() => open("Invite")}
+          >
+            <Share2 />
+          </button>
+        ) : (
+          <span />
+        )}
+      </div>
+      <div className="location">{places[p]}</div>
+      {w.emotes.map((e, i) =>
+        e && clock - e.at < 3200 ? (
+          <div key={e.at + "-" + i} className={"emoji e" + i}>
+            {emotes[e.n]}
+            <small>{w.names[i]}</small>
+          </div>
+        ) : null,
+      )}
+      {show ? (
+        <section className="wish" onClick={() => hide(w.finale)}>
+          <div className="eyebrow">✦ &nbsp; AT MIDNIGHT &nbsp; ✦</div>
+          <h1>
+            Happy <em>New Year!</em>
+          </h1>
+          <p>{w.message || "Here’s to another year together."}</p>
+          <button className="quiet">Back to the stars</button>
+        </section>
+      ) : null}
+      {note && <div className="notice">{note}</div>}
+      <section className="controls">
+        {p === 0 && (
+          <button className="pill lead" onClick={() => open("Island map")}>
+            <Footprints />
+            {host ? "Explore together" : "Following " + w.names[0]}
+          </button>
+        )}
+        {p === 1 && (
+          <div className="strip">
+            {host && w.photos.length > 0 && (
+              <button
+                aria-label={w.inspect ? "Walk gallery" : "Inspect photo"}
+                onClick={() =>
+                  w.inspect
+                    ? send("walk", 0, { pos: [0, 0] })
+                    : send("photo", w.photo)
+                }
+              >
+                {w.inspect ? <Footprints /> : <Images />}
+              </button>
+            )}
+            {w.photos.length > 0 ? (
+              <>
+                <button
+                  aria-label="Previous photo"
+                  disabled={!host}
+                  onClick={() =>
+                    send(
+                      "photo",
+                      (w.photo + w.photos.length - 1) % w.photos.length,
+                    )
+                  }
+                >
+                  <ChevronLeft />
+                </button>
+                <button onClick={() => enlarge(true)}>
+                  <Expand /> {w.photo + 1} / {w.photos.length}
+                </button>
+                <button
+                  aria-label="Next photo"
+                  disabled={!host}
+                  onClick={() => send("photo", (w.photo + 1) % w.photos.length)}
+                >
+                  <ChevronRight />
+                </button>
+              </>
+            ) : (
+              <button onClick={() => open("Gallery")}>
+                {demo
+                  ? "Sample gallery"
+                  : host
+                    ? "Hang your photos"
+                    : "Waiting for photos"}
+              </button>
+            )}
+            {host && !demo && w.photos.length > 0 && (
+              <button aria-label="Add photos" onClick={() => open("Gallery")}>
+                +
+              </button>
+            )}
+          </div>
+        )}
+        {p === 2 && (
+          <button className="pill lead" onClick={() => open("Sangeet")}>
+            <Music2 /> Choose a song
+          </button>
+        )}
+        {p === 4 && (
+          <button
+            className="pill lead"
+            disabled={!host}
+            onClick={() => send("finale")}
+          >
+            <Sparkles /> Launch fireworks
+          </button>
+        )}
+        {(p === 3 || p === 4) && (
+          <div className="strip">
+            {(p === 3 ? dances : speeds).map((x, i) => (
+              <button
+                key={x}
+                disabled={!host}
+                className={i === (p === 3 ? w.dance : w.speed) ? "active" : ""}
+                onClick={() => send(p === 3 ? "dance" : "speed", i)}
+              >
+                {x}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="dock">
+          {[
+            ["Island map", Map, "Map"],
+            ["Emotes", Smile, "Emotes"],
+            ["Together", Heart, "Together"],
+            ["Sangeet", Music2, "Song"],
+          ].map(([name, Icon, label]) => (
+            <button key={name} onClick={() => open(name)}>
+              <Icon />
+              {label}
+            </button>
+          ))}
+        </div>
+      </section>
+      {zoom && (
+        <button className="overlay" onClick={() => enlarge(false)}>
+          <img className="zoom" alt="Our memory" src={w.photos[w.photo]} />
+          <X />
+        </button>
+      )}
+      {w.audio && (
+        <audio
+          className={menu === "Sangeet" ? "player" : "stored"}
+          controls
+          loop
+          src={w.audio}
+        />
+      )}
+      {menu && (
+        <div className="overlay" onClick={() => open("")}>
+          <div
+            role="dialog"
+            aria-label={menu}
+            className="panel"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              className="close"
+              aria-label="Close"
+              onClick={() => open("")}
+            >
+              <X />
+            </button>
+            <h2>{menu}</h2>
+            {menu === "Island map" && (
+              <>
+                {!host && <p>Your partner leads the way.</p>}
+                {places.map((title, i) => {
+                  const Icon = icons[i];
+                  return (
+                    <button
+                      key={title}
+                      disabled={!host}
+                      className={"choice " + (i === p ? "selected" : "")}
+                      onClick={() => {
+                        send("place", i);
+                        open("");
+                      }}
+                    >
+                      <Icon />
+                      {title}
+                    </button>
+                  );
+                })}
+              </>
+            )}
+            {(menu === "Together" || menu === "Emotes") && (
+              <div className={menu === "Emotes" ? "reactions" : "choices"}>
+                {(menu === "Emotes" ? emotes : actions).map((a, i) => (
+                  <button
+                    className="choice"
+                    key={a}
+                    onClick={() => {
+                      send(menu === "Emotes" ? "emote" : "action", i);
+                      open("");
+                    }}
+                  >
+                    {a}
+                  </button>
+                ))}
+              </div>
+            )}
+            {menu === "Invite" && (
+              <>
+                {state.joined ? (
+                  <>
+                    <p>Your partner has claimed their place.</p>
+                    <button
+                      className="choice"
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "Disconnect your partner and replace their link?",
+                          )
+                        )
+                          manage("reset");
+                      }}
+                    >
+                      Replace invitation
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <p>Send this private, single-use link to {w.names[1]}.</p>
+                    <input
+                      readOnly
+                      value={link}
+                      onFocus={(e) => e.target.select()}
+                    />
+                    <button
+                      className="primary"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(link);
+                          notice("Copied");
+                        } catch {
+                          notice("Select and copy the link above");
+                        }
+                      }}
+                    >
+                      <Copy />
+                      Copy invite
+                    </button>
+                    {navigator.share && (
+                      <button
+                        className="choice"
+                        onClick={() =>
+                          navigator
+                            .share({ title: "Midnight Isle", url: link })
+                            .catch(() => {})
+                        }
+                      >
+                        Share invitation
+                      </button>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+            {menu === "Settings" && (
+              <>
+                <p>
+                  {host
+                    ? "Tap the ground to walk. Use Map to travel and drag to look around."
+                    : "Your partner guides the trip. Drag to look around and use Together for interactions."}
+                </p>
+                {demo ? (
+                  <button className="choice" onClick={() => exit()}>
+                    Exit demo
+                  </button>
+                ) : host ? (
+                  <>
+                    <button className="choice" onClick={() => manage("logout")}>
+                      Sign out
+                    </button>
+                    <button
+                      className="choice"
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "Permanently remove this island and its photos?",
+                          )
+                        )
+                          manage("close");
+                      }}
+                    >
+                      Delete island
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    className="choice"
+                    onClick={() => {
+                      if (confirm("You will need a new invitation to return."))
+                        manage("logout");
+                    }}
+                  >
+                    Leave island
+                  </button>
+                )}
+              </>
+            )}
+            {menu === "Gallery" &&
+              (host && !demo ? (
+                picker(false)
+              ) : (
+                <p>Personal photos appear here once the creator adds them.</p>
+              ))}
+            {menu === "Sangeet" && (
+              <>
+                {w.song && (
+                  <a
+                    className="primary"
+                    href={w.song}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Open shared song on YouTube ↗
+                  </a>
+                )}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    send("song", 0, { song: e.target.elements.song.value });
+                  }}
+                >
+                  <label>
+                    Shared YouTube link
+                    <input
+                      key={w.song}
+                      type="url"
+                      name="song"
+                      required
+                      defaultValue={w.song}
+                      placeholder="https://youtu.be/…"
+                    />
+                  </label>
+                  <button className="choice">Update for both</button>
+                </form>
+                {host && !demo && picker(true)}
+                <small>Each player starts audio on their own device.</small>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
