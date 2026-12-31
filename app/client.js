@@ -29,10 +29,14 @@ export async function upload(file) {
     c.height = pic.height * ratio;
     c.getContext("2d").drawImage(pic, 0, 0, c.width, c.height);
     pic.close();
+    let blob = await new Promise((r) => c.toBlob(r, "image/webp", 0.82));
+    if (blob?.type !== "image/webp")
+      blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.91));
+    if (!blob) throw Error("Could not encode this photo");
     form.append(
       "file",
-      await new Promise((r) => c.toBlob(r, "image/jpeg", 0.86)),
-      "memory.jpg",
+      blob,
+      blob.type === "image/webp" ? "memory.webp" : "memory.jpg",
     );
   }
   return api(form);

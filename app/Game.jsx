@@ -45,6 +45,13 @@ const sample = {
     message: "Every new year, I’d still choose you.",
     place: 0,
     position: [0, 0],
+    positions: [
+      [-0.5, 0],
+      [0.5, 0],
+    ],
+    holdingHands: false,
+    holdRequest: null,
+    leaveRequest: null,
     dance: 0,
     speed: 1,
     emotes: [],
@@ -94,9 +101,53 @@ export default function Game({ demo, initial, exit }) {
       const next = { ...w },
         at = Date.now();
       if (op === "place")
-        Object.assign(next, { place: n, action: null, position: [0, 0] });
+        Object.assign(next, {
+          place: n,
+          action: null,
+          position: [0, 0],
+          positions: next.holdingHands
+            ? [
+                [0, 0],
+                [0, 0],
+              ]
+            : [
+                [-0.5, 0],
+                [0.5, 0],
+              ],
+        });
       else if (op === "walk")
-        Object.assign(next, { position: d.pos, action: null });
+        Object.assign(next, {
+          position: d.pos,
+          positions: next.holdingHands
+            ? [d.pos, d.pos]
+            : [d.pos, next.positions?.[1] || [0.5, 0]],
+          action: null,
+        });
+      else if (op === "holdAsk") {
+        const p0 = next.positions?.[0] || next.position || [0, 0];
+        Object.assign(next, {
+          holdingHands: true,
+          holdRequest: null,
+          leaveRequest: null,
+          positions: [p0, p0],
+          action: null,
+        });
+        notice("Holding hands — walk together");
+      } else if (op === "leaveAsk") {
+        const p0 = next.positions?.[0] || next.position || [0, 0];
+        Object.assign(next, {
+          holdingHands: false,
+          holdRequest: null,
+          leaveRequest: null,
+          positions: [
+            [p0[0] - 0.5, p0[1]],
+            [p0[0] + 0.5, p0[1]],
+          ],
+        });
+      } else if (op === "holdCancel" || op === "holdDecline")
+        next.holdRequest = null;
+      else if (op === "leaveCancel" || op === "leaveDecline")
+        next.leaveRequest = null;
       else if (op === "emote") next.emotes = [{ n, at }];
       else if (op === "action") next.action = { n, at };
       else if (op === "finale") next.finale = at;
@@ -204,6 +255,9 @@ export default function Game({ demo, initial, exit }) {
     enlarge(false);
     open("");
   }, [p]);
+  useEffect(() => {
+    if (menu || zoom) scene.current?.stop();
+  }, [menu, zoom]);
   async function manage(op) {
     try {
       const s = await api({ op });
@@ -243,8 +297,16 @@ export default function Game({ demo, initial, exit }) {
     </label>
   );
   return (
-    <main className="game">
+    <main
+      className={
+        "game " +
+        (p !== 4 && !w.inspect && (host || !w.holdingHands) ? "canWalk" : "")
+      }
+    >
       <div className="view" ref={canvas} />
+      <div className="joystick" aria-label="Walk" role="group">
+        <i />
+      </div>
       {loading && <div className="loading">Lighting the lanterns…</div>}
       {fail && (
         <div className="fallback">3D unavailable. Enable WebGL and reload.</div>
@@ -313,11 +375,71 @@ export default function Game({ demo, initial, exit }) {
         </section>
       ) : null}
       {note && <div className="notice">{note}</div>}
+      {!host && w.holdRequest && (
+        <div className="holdPrompt" role="alert">
+          <span>{w.names[0]} asks to hold hands</span>
+          <div className="holdActions">
+            <button className="pill" onClick={() => send("holdAccept")}>
+              <Heart /> Approve
+            </button>
+            <button
+              className="pill quiet"
+              onClick={() => send("holdDecline")}
+            >
+              Decline
+            </button>
+          </div>
+        </div>
+      )}
+      {!host && w.leaveRequest && (
+        <div className="holdPrompt" role="alert">
+          <span>{w.names[0]} asks to leave hands</span>
+          <div className="holdActions">
+            <button className="pill" onClick={() => send("leaveAccept")}>
+              Approve
+            </button>
+            <button
+              className="pill quiet"
+              onClick={() => send("leaveDecline")}
+            >
+              Stay holding
+            </button>
+          </div>
+        </div>
+      )}
       <section className="controls">
+        {host && p !== 4 && (
+          w.holdingHands ? (
+            w.leaveRequest ? (
+              <button
+                className="pill lead"
+                onClick={() => send("leaveCancel")}
+              >
+                <Heart /> Asking to leave hands · Cancel
+              </button>
+            ) : (
+              <button className="pill lead" onClick={() => send("leaveAsk")}>
+                <Heart /> Leave hands
+              </button>
+            )
+          ) : w.holdRequest ? (
+            <button className="pill lead" onClick={() => send("holdCancel")}>
+              <Heart /> Asking to hold hands · Cancel
+            </button>
+          ) : (
+            <button className="pill lead" onClick={() => send("holdAsk")}>
+              <Heart /> Hold hands
+            </button>
+          )
+        )}
         {p === 0 && (
           <button className="pill lead" onClick={() => open("Island map")}>
             <Footprints />
-            {host ? "Explore together" : "Following " + w.names[0]}
+            {host
+              ? "Explore together"
+              : w.holdingHands
+                ? "Holding hands with " + w.names[0]
+                : "Walk freely"}
           </button>
         )}
         {p === 1 && (
@@ -327,7 +449,7 @@ export default function Game({ demo, initial, exit }) {
                 aria-label={w.inspect ? "Walk gallery" : "Inspect photo"}
                 onClick={() =>
                   w.inspect
-                    ? send("walk", 0, { pos: [0, 0] })
+                    ? send("walk", 0, { pos: w.position })
                     : send("photo", w.photo)
                 }
               >
@@ -545,9 +667,12 @@ export default function Game({ demo, initial, exit }) {
             {menu === "Settings" && (
               <>
                 <p>
+                  Phone: use the left stick or tap the floor to walk, and drag
+                  to look around. PC: use WASD or Arrow keys or click the floor
+                  to walk, drag to look around, and double-click to reset.{" "}
                   {host
-                    ? "Tap the ground to walk. Use Map to travel and drag to look around."
-                    : "Your partner guides the trip. Drag to look around and use Together for interactions."}
+                    ? "You can also ask to hold hands so your partner walks with you."
+                    : "You can walk freely or accept when your partner asks to hold hands."}
                 </p>
                 {demo ? (
                   <button className="choice" onClick={() => exit()}>

@@ -38,7 +38,7 @@ try {
   await host.getByText("Female").click();
   await click(host, "Continue");
   await host.locator("textarea").fill("A thousand more nights with you.");
-  await host.locator("input[type=file]").setInputFiles("public/isle.png");
+  await host.locator("input[type=file]").setInputFiles("public/isle.webp");
   await click(host, "Continue");
   await host.locator("input[type=email]").fill(email);
   await host.locator("input[type=password]").fill("local-check-123");
@@ -50,6 +50,9 @@ try {
   await click(host, "Close");
   const s = await read(host);
   assert.equal(s.world.photos.length, 1);
+  const photo = await host.request.get(base + s.world.photos[0]);
+  assert.equal(photo.headers()["content-type"], "image/webp");
+  assert.equal((await photo.body()).toString("ascii", 8, 12), "WEBP");
   assert.equal(
     (await guest.request.get(base + s.world.photos[0])).status(),
     400,
@@ -79,6 +82,45 @@ try {
     await guest.locator(".location", { hasText: name }).waitFor();
     if (name === "Gallery") {
       await shot("gallery");
+      const pad = await host.locator(".joystick").boundingBox();
+      const x = pad.x + pad.width / 2,
+        y = pad.y + pad.height / 2;
+      await host.mouse.move(x, y);
+      await host.mouse.down();
+      await host.mouse.move(x, y - 40);
+      await host.waitForTimeout(1800);
+      await host.mouse.up();
+      await host.waitForTimeout(1200);
+      const pos = (await read(guest)).world.position;
+      assert.ok(pos[1] < -2, "Joystick moves the creator");
+      const gPad = await guest.locator(".joystick").boundingBox();
+      const gx = gPad.x + gPad.width / 2,
+        gy = gPad.y + gPad.height / 2;
+      await guest.mouse.move(gx, gy);
+      await guest.mouse.down();
+      await guest.mouse.move(gx + 35, gy - 20);
+      await guest.waitForTimeout(1000);
+      await guest.mouse.up();
+      await guest.waitForTimeout(900);
+      const gState = (await read(host)).world;
+      assert.ok(gState.positions[1][1] < -0.5, "Guest joystick moves partner independently");
+      await click(host, "Hold hands");
+      await guest.getByText(/asks to hold hands/).waitFor();
+      await click(guest, "Approve");
+      await host.getByText("Leave hands").waitFor();
+      await host.mouse.move(x, y);
+      await host.mouse.down();
+      await host.mouse.move(x, y - 40);
+      await host.waitForTimeout(1000);
+      await host.mouse.up();
+      await host.waitForTimeout(900);
+      const held = (await read(guest)).world;
+      assert.deepEqual(held.positions[1], held.positions[0], "Partner follows creator while holding hands");
+      await click(host, "Leave hands");
+      await guest.getByText(/asks to leave hands/).waitFor();
+      await click(guest, "Approve");
+      await host.getByText("Hold hands").waitFor();
+      await shot("walking");
       await click(host, "Inspect photo");
       await guest.locator(".location").waitFor();
       await shot("closeup");

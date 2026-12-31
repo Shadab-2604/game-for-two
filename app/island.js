@@ -1,3 +1,5 @@
+import { museum } from "./museum";
+import { constrain } from "../lib/walk.mjs";
 import * as T from "three";
 import { gsap } from "gsap";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -367,71 +369,6 @@ export function island(root, send, host, world, now) {
       glow(scene, x, 0.35, z + 8, 1.55);
     }
 
-  const frames = [];
-  let galleryGroup;
-  function galleryWall() {
-    const count = world.photos.length || 3,
-      cols = Math.min(5, count),
-      rows = Math.ceil(count / cols);
-    const wall = group(scene, -12, 0, -4.6);
-    galleryGroup = wall;
-    box(wall, 0x482747, 0, 2.45, -0.16, 9.8, 5.15, 0.28);
-    for (let i of [-1, 1]) box(wall, brass, 4.85 * i, 2.45, 0, 0.1, 5.15, 0.12);
-    box(wall, wood, 0, 5, 0, 10.4, 0.24, 0.8);
-    string(wall, -4.75, 4.94, 0.22, 9.5);
-    for (let side of [-1, 1]) {
-      const edge = group(wall, 4.7 * side, 0, 0);
-      edge.rotation.y = -side * 0.3;
-      box(edge, 0x3c2441, 0, 2.45, 1.65, 0.22, 5.1, 3.3);
-      for (let y of [0.26, 4.6]) box(edge, brass, 0, y, 1.65, 0.3, 0.08, 3.3);
-      lantern(edge, -0.3 * side, 3, 2.95);
-    }
-    for (let y of [0.12, 0.24, 4.85])
-      box(wall, brass, 0, y, 0.04, 9.55, 0.045, 0.06);
-    for (let i = 0; i < count; i++) {
-      const h = Math.min(2.45, 4.4 / rows - 0.14),
-        w = Math.min(2.7, 9.4 / cols - 0.15);
-      const x = ((i % cols) - (cols - 1) / 2) * (w + 0.14),
-        y = 2.5 + ((rows - 1) / 2 - Math.floor(i / cols)) * (h + 0.14);
-      box(wall, brass, x, y, 0.025, w, h, 0.09);
-      box(wall, 0xffeacc, x, y, 0.08, w - 0.11, h - 0.11, 0.03);
-      const m = mesh(
-        wall,
-        new T.PlaneGeometry(w - 0.25, h - 0.25),
-        new T.MeshBasicMaterial({ color: 0xffffff }),
-        x,
-        y,
-        0.11,
-      );
-      m.userData.photo = i;
-      frames.push(m);
-      targets.push(m);
-    }
-  }
-  galleryWall();
-  const cache = new Map();
-  function hang() {
-    frames.forEach((f, i) => {
-      const url = world.photos[i] || "/isle.png";
-      if (f.userData.url === url) return;
-      f.userData.url = url;
-      const t = new T.TextureLoader().load(url, (tex) => {
-        if (f.userData.url !== url) return;
-        const aspect = tex.image.width / tex.image.height,
-          frame = f.geometry.parameters.width / f.geometry.parameters.height;
-        f.scale.set(
-          Math.min(1, aspect / frame),
-          Math.min(1, frame / aspect),
-          1,
-        );
-      });
-      t.colorSpace = T.SRGBColorSpace;
-      cache.set(i, t);
-      f.material.map = t;
-      f.material.needsUpdate = true;
-    });
-  }
-  hang();
   const music = sites[2];
   for (let x of [-2, 2]) {
     box(music, dark, x, 1.27, -1.7, 1.33, 2.5, 0.78);
@@ -499,7 +436,7 @@ export function island(root, send, host, world, now) {
   stat.updateMatrixWorld(true);
   const batches = new Map();
   stat.traverse((o) => {
-    if (!o.isMesh || o.material.map || frames.includes(o)) return;
+    if (!o.isMesh || o.material.map) return;
     let list = batches.get(o.material) || [];
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     g.applyMatrix4(o.matrixWorld);
@@ -511,10 +448,22 @@ export function island(root, send, host, world, now) {
     scene.add(new T.Mesh(mergeGeometries(gs), m));
     gs.forEach((g) => g.dispose());
   }
-  const duo = group(scene);
+
+  const outdoors = group(scene);
+  for (const o of [...scene.children])
+    if (o !== outdoors && o !== sky && !o.isLight) outdoors.add(o);
+  const gallery = museum(
+    scene,
+    { group, box, cyl, ball, beam, glow, sign, lantern, blob },
+    world.names,
+  );
+  targets.push(...gallery.slots.map((s) => s.m));
+  const getPos = (w, i) =>
+    (Array.isArray(w.positions) && w.positions[i]) || w.position || [0, 0];
   function avatar(i) {
     const girl = world.gender === "female" ? i === 0 : i === 1;
-    const a = group(duo),
+    const rootGroup = group(scene),
+      a = group(rootGroup),
       body = group(a, 0, 0.74, 0),
       skin = 0xffb38e,
       hair = 0x301725,
@@ -565,24 +514,38 @@ export function island(root, send, host, world, now) {
     );
     smile.rotation.z = pi;
     a.scale.setScalar(girl ? 0.93 : 1);
-    return { a, body, head, arms, legs, girl };
+    const shadow = mesh(
+      rootGroup,
+      new T.PlaneGeometry(1.75, 1.6),
+      new T.MeshBasicMaterial({
+        map: halo,
+        color: 0x190e2a,
+        transparent: true,
+        opacity: 0.8,
+        depthWrite: false,
+      }),
+      0,
+      0.03,
+      0,
+    );
+    shadow.rotation.x = -pi / 2;
+    return {
+      root: rootGroup,
+      a,
+      body,
+      head,
+      arms,
+      legs,
+      girl,
+      shadow,
+      target: new T.Vector3(),
+      heading: 0,
+      stride: 0,
+      walk: 0,
+    };
   }
   const people = [avatar(0), avatar(1)];
-  const shadow = mesh(
-    duo,
-    new T.PlaneGeometry(3.5, 1.6),
-    new T.MeshBasicMaterial({
-      map: halo,
-      color: 0x190e2a,
-      transparent: true,
-      opacity: 0.8,
-      depthWrite: false,
-    }),
-    0,
-    0.03,
-    0,
-  );
-  shadow.rotation.x = -pi / 2;
+  const self = host ? 0 : 1;
   const warm = new T.PointLight(0xffad7d, 6, 7);
   scene.add(warm);
   const fire = [];
@@ -616,11 +579,9 @@ export function island(root, send, host, world, now) {
   const flies = points(scene, dust, 0xffce84, 0.038);
   const center = new T.Vector3(...centers[world.place]),
     focus = center.clone(),
-    target = center.clone(),
     aim = center.clone();
   const pose = { yaw: 0, pitch: 0, distance: 12 };
-  let walk = 0,
-    drag,
+  let drag,
     frame,
     last = 0,
     seat = 0,
@@ -634,45 +595,172 @@ export function island(root, send, host, world, now) {
     );
   }
   const canvas = renderer.domElement;
+  const stick = root.parentElement.querySelector(".joystick");
+  const input = new T.Vector2(),
+    velocity = new T.Vector2(),
+    keys = new Set();
+  let pointer = null,
+    holdUntil = 0,
+    lastSync = 0,
+    driving = false;
+  const canControl = () =>
+    world.place !== 4 && !world.inspect && (host || !world.holdingHands);
+  function publish() {
+    const [x, , z] = centers[world.place];
+    const myTarget = people[self].target;
+    holdUntil = performance.now() + 1000;
+    send("walk", 0, {
+      place: world.place,
+      pos: [+(myTarget.x - x).toFixed(3), +(myTarget.z - z).toFixed(3)],
+    });
+  }
+  function stop(sync = true) {
+    input.set(0, 0);
+    velocity.set(0, 0);
+    keys.clear();
+    pointer = null;
+    if (stick) stick.firstElementChild.style.transform = "";
+    if (sync && driving) publish();
+    driving = false;
+  }
+  function stickMove(e) {
+    if (e.pointerId !== pointer) return;
+    const r = stick.getBoundingClientRect(),
+      limit = r.width * 0.31;
+    input
+      .set(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2)
+      .divideScalar(limit)
+      .clampLength(0, 1);
+    stick.firstElementChild.style.transform =
+      "translate(" + input.x * limit + "px," + input.y * limit + "px)";
+  }
+  if (stick) {
+    stick.onpointerdown = (e) => {
+      if (pointer !== null || !canControl()) return;
+      pointer = e.pointerId;
+      stick.setPointerCapture(pointer);
+      stickMove(e);
+    };
+    stick.onpointermove = stickMove;
+    stick.onlostpointercapture =
+      stick.onpointercancel =
+      stick.onpointerup =
+        (e) => {
+          if (e.pointerId === pointer) stop();
+        };
+  }
+  const reset = () => {
+    drag = null;
+    stop();
+  };
+  const down = (e) => {
+    if (
+      canControl() &&
+      !e.target.matches("input,textarea") &&
+      !root.parentElement.querySelector(".overlay") &&
+      [
+        "a",
+        "d",
+        "w",
+        "s",
+        "arrowleft",
+        "arrowright",
+        "arrowup",
+        "arrowdown",
+      ].includes(e.key.toLowerCase())
+    ) {
+      e.preventDefault();
+      keys.add(e.key.toLowerCase());
+    }
+  };
+  const up = (e) => keys.delete(e.key.toLowerCase());
+  window.addEventListener("keydown", down);
+  window.addEventListener("keyup", up);
+  window.addEventListener("blur", reset);
+  document.addEventListener("visibilitychange", reset);
+  function move(dt, ms) {
+    if (!canControl()) {
+      if (driving) stop(false);
+      return;
+    }
+    const held = (a, b) => Number(keys.has(a) || keys.has(b));
+    const dx = input.x + held("d", "arrowright") - held("a", "arrowleft"),
+      dz = input.y + held("s", "arrowdown") - held("w", "arrowup");
+    const len = Math.hypot(dx, dz);
+    if (len < 0.1) {
+      if (driving) stop();
+      return;
+    }
+    const yaw = pose.yaw,
+      speed =
+        ((world.place === 1 ? 4.5 : 3.15) * Math.min(1, (len - 0.1) / 0.9)) /
+        len;
+    const a = 1 - Math.exp(-dt * 14);
+    velocity.x += ((dx * cos(yaw) + dz * sin(yaw)) * speed - velocity.x) * a;
+    velocity.y += ((dz * cos(yaw) - dx * sin(yaw)) * speed - velocity.y) * a;
+    const [x, , z] = centers[world.place];
+    const me = people[self];
+    if (!driving) {
+      me.target.copy(me.root.position);
+      driving = true;
+    }
+    const pos = constrain(
+      world.place,
+      me.target.x - x + velocity.x * dt,
+      me.target.z - z + velocity.y * dt,
+    );
+    me.target.set(x + pos[0], 0.13, z + pos[1]);
+    holdUntil = ms + 1000;
+    if (ms - lastSync >= 180) {
+      publish();
+      lastSync = ms;
+    }
+  }
   canvas.onpointerdown = (e) => {
+    if (drag) return;
+    gsap.killTweensOf(pose);
     canvas.setPointerCapture(e.pointerId);
-    drag = [e.clientX, e.clientY, pose.yaw, pose.pitch];
+    drag = [e.clientX, e.clientY, pose.yaw, pose.pitch, e.pointerId];
   };
   canvas.onpointermove = (e) => {
-    if (!drag) return;
+    if (drag?.[4] !== e.pointerId || world.inspect) return;
     pose.yaw = drag[2] - (e.clientX - drag[0]) * 0.007;
     pose.pitch = T.MathUtils.clamp(
-      drag[3] + (e.clientY - drag[1]) * 0.005,
-      -0.22,
-      0.68,
+      drag[3] + (e.clientY - drag[1]) * 0.004,
+      -0.19,
+      world.place === 1 ? 0.37 : 0.62,
     );
   };
   canvas.onpointerup = (e) => {
-    const click =
-      drag && Math.hypot(e.clientX - drag[0], e.clientY - drag[1]) < 9;
+    if (drag?.[4] !== e.pointerId) return;
+    const tap = Math.hypot(e.clientX - drag[0], e.clientY - drag[1]) < 9;
     drag = null;
-    if (!host || !click) return;
+    if (!tap || driving || world.place === 4) return;
     ray.setFromCamera(point(e), cam);
-    const hit = ray.intersectObjects(targets, false)[0];
-    if (world.place === 1 && hit && world.photos[hit.object.userData.photo])
-      return send("photo", hit.object.userData.photo);
-    if (world.place === 4) return;
+    if (world.place === 1) {
+      const hit = ray.intersectObjects(targets, false)[0];
+      if (host && hit && world.photos[hit.object.userData.photo])
+        return send("photo", hit.object.userData.photo);
+      if (world.inspect) return;
+    }
+    if (!canControl()) return;
     const q = ray.ray.intersectPlane(floor, new T.Vector3());
     if (!q) return;
-    q.sub(center);
-    const scale = Math.min(1, 4.3 / q.length());
-    send("walk", 0, {
-      pos: [q.x * scale, Math.max(world.place === 1 ? -1.7 : -3, q.z * scale)],
-    });
+    const [x, , z] = centers[world.place];
+    const pos = constrain(world.place, q.x - x, q.z - z);
+    people[self].target.set(x + pos[0], 0.13, z + pos[1]);
+    publish();
   };
-  canvas.onpointercancel = () => (drag = null);
+  canvas.onpointercancel = (e) => {
+    if (e.pointerId === drag?.[4]) drag = null;
+  };
   canvas.ondblclick = () => gsap.to(pose, { yaw: 0, pitch: 0 });
   function resize() {
     const { clientWidth: w, clientHeight: h } = root;
     cam.aspect = w / h;
     cam.updateProjectionMatrix();
     renderer.setPixelRatio(
-      Math.min(devicePixelRatio, 1.6, Math.sqrt(2100000 / (w * h))),
+      Math.min(devicePixelRatio, 1.5, Math.sqrt(2100000 / (w * h))),
     );
     renderer.setSize(w, h);
   }
@@ -680,24 +768,17 @@ export function island(root, send, host, world, now) {
   observer.observe(root);
   resize();
   function update(w) {
+    const leaving = world.place === 1;
     const travel = world.place !== w.place,
       change = world.photo !== w.photo || world.inspect !== w.inspect;
-    const rebuild = w.photos.length !== world.photos.length;
+
     const launching = w.finale !== world.finale;
     world = w;
-    if (rebuild) {
-      galleryGroup.traverse((o) => {
-        if (o.material?.map) {
-          o.material.map.dispose();
-          o.geometry.dispose();
-          o.material.dispose();
-        }
-      });
-      scene.remove(galleryGroup);
-      frames.length = targets.length = 0;
-      cache.clear();
-      galleryWall();
-    }
+    const indoor = w.place === 1;
+    outdoors.visible = !indoor;
+    gallery.hall.visible = indoor;
+    if (indoor) gallery.hang(w.photos);
+    scene.fog.density = indoor ? 0.012 : 0.024;
     const [x, y, z] = centers[w.place];
     if (travel || change || launching) {
       gsap.killTweensOf(pose);
@@ -705,24 +786,52 @@ export function island(root, send, host, world, now) {
     }
     if (travel) {
       gsap.killTweensOf(center);
-      gsap.to(center, { x, y, z, duration: 1.85, ease: "power2.inOut" });
+      if (indoor || leaving) {
+        center.set(x, y, z);
+        aim.set(x, 1.9, z);
+        people.forEach((p, i) => {
+          const [px, pz] = getPos(w, i);
+          p.root.position.set(x + px, 0.13, z + pz);
+        });
+        pose.distance = 6.5;
+        pose.pitch = pose.yaw = 0;
+      } else gsap.to(center, { x, y, z, duration: 1.85, ease: "power2.inOut" });
     }
-    target.set(x + w.position[0], 0.13, z + w.position[1]);
-    if (w.place === 1 && w.inspect && w.photos.length) {
-      const frame = frames[w.photo];
-      if (frame) {
-        target.x = x + frame.position.x + w.position[0] * 0.17;
-        target.z = z + 1.7;
+    if (travel || w.inspect) {
+      stop(false);
+      holdUntil = 0;
+      people.forEach((p) => {
+        p.heading = indoor ? Math.PI : 0;
+      });
+      drag = null;
+    }
+    people.forEach((p, i) => {
+      if (i !== self || performance.now() > holdUntil || travel) {
+        const [px, pz] = getPos(w, i);
+        p.target.set(x + px, 0.13, z + pz);
+      }
+    });
+    if (indoor && w.inspect) {
+      const slot = gallery.slots[w.photo];
+      if (slot) {
+        const { point, yaw } = slot;
+        const ix = x + point.x + Math.sin(yaw) * 3.9,
+          iz = z + point.z + Math.cos(yaw) * 3.9;
+        people[0].target.set(ix, 0.13, iz);
+        if (w.holdingHands) people[1].target.set(ix, 0.13, iz);
       }
     }
-    hang();
   }
+  people.forEach((p) => {
+    p.heading = world.place === 1 ? pi : 0;
+  });
   update(world);
-  duo.position.copy(target);
+  people.forEach((p) => p.root.position.copy(p.target));
+  const couplePos = new T.Vector3();
   function animate(ms) {
     if (disposed) return;
     frame = requestAnimationFrame(animate);
-    if (document.hidden || ms - last < 1000 / 40) return;
+    if (document.hidden || ms - last < 1000 / 62) return;
     const dt = Math.min((ms - last) * 0.001, 0.22);
     last = ms;
     const stamp = now(),
@@ -735,9 +844,8 @@ export function island(root, send, host, world, now) {
     const action =
       world.action && stamp - world.action.at < 4200 ? world.action.n : -1;
     const paired = action >= 0;
-    const dist = duo.position.distanceTo(target),
-      walking = dist > 0.18 && !atSwing;
-    walk += dt * 10;
+    const holding = !!world.holdingHands && !atSwing && !paired;
+    move(Math.min(dt, 0.06), ms);
 
     seat += ([0, 0.25, 0.48, 0.72][world.speed] - seat) * dt * 3;
     const angle =
@@ -748,36 +856,70 @@ export function island(root, send, host, world, now) {
           [0, 1.25, 1.85, 2.4][world.speed],
       );
     swing.rotation.x = angle;
-    duo.position.lerp(target, 1 - Math.exp(-dt * 4));
+
+    people.forEach((person, i) => {
+      if (holding && i === 1) person.target.copy(people[0].target);
+      const dist = person.root.position.distanceTo(person.target);
+      const walking = dist > 0.045 && !atSwing && !paired;
+      if (walking) {
+        const next = Math.atan2(
+          person.target.x - person.root.position.x,
+          person.target.z - person.root.position.z,
+        );
+        person.heading +=
+          Math.atan2(sin(next - person.heading), cos(next - person.heading)) *
+          (1 - Math.exp(-dt * 14));
+      }
+      person.stride +=
+        ((walking ? 1 : 0) - person.stride) * (1 - Math.exp(-dt * 14));
+      person.walk += dt * 11;
+      const isLocal = i === self;
+      const blend = 1 - Math.exp(-dt * (isLocal && driving ? 18 : isLocal ? 6 : 4));
+      person.root.position.lerp(
+        person.target,
+        Math.min(
+          blend,
+          (isLocal && !driving && dist < 9 ? dt * 4.8 : 100) /
+            Math.max(dist, 0.001),
+        ),
+      );
+    });
+
+    const together = atSwing || paired || holding;
     if (atSwing) {
-      duo.position.set(9, 4.1 - 3.51 * cos(angle), -17 - 3.51 * sin(angle));
+      couplePos.set(9, 4.1 - 3.51 * cos(angle), -17 - 3.51 * sin(angle));
+    } else if (together) {
+      couplePos.copy(people[0].root.position);
+      if (holding) people[1].root.position.copy(couplePos);
     }
-    duo.rotation.x = atSwing ? angle : 0;
-    duo.rotation.y = atDance && !paired && world.dance === 2 ? t * 1.4 : 0;
-    shadow.visible = !atSwing;
-    people.forEach(({ a, body, head, arms, legs, girl }, i) => {
+    const coupleYaw = holding ? people[0].heading : 0;
+
+    people.forEach((person, i) => {
+      const { root: pRoot, a, body, head, arms, legs, girl, shadow } = person;
       const s = i ? 1 : -1;
-      let x = s * 0.49,
+      const activeStride = holding ? people[0].stride : person.stride;
+      const activeWalk = holding ? people[0].walk : person.walk;
+      const isWalking = activeStride > 0.12 && !atSwing && !paired;
+      shadow.visible = !atSwing;
+
+      let x = together ? s * 0.49 : 0,
         y = 0,
         z = 0,
-        ry = atGallery ? pi : 0,
+        ry = 0,
         rz = 0,
         ax = 0,
         az = 0.14,
         bend = 0;
-      if (walking)
-        ry = Math.atan2(target.x - duo.position.x, target.z - duo.position.z);
-      if (!paired && atDance) {
+
+      if (!paired && !holding && atDance && !isWalking) {
         const d = world.dance;
         ry = (-s * pi) / 2;
         ax = 1.32;
-        x = s * 0.455;
         if (d === 0) {
           z = 0.21 * sin(t * 2);
           rz = 0.11 * sin(t * 2);
         }
         if (d === 1) {
-          x *= 1.4;
           if (girl) ry += t * 3;
           ax = 2.35;
         }
@@ -786,7 +928,6 @@ export function island(root, send, host, world, now) {
           ax = 1.15;
         }
         if (d === 3) {
-          x = s * 0.38;
           bend = girl ? -0.72 * (0.5 + 0.5 * sin(t * 1.6)) : 0.32;
           ax = 1.28;
         }
@@ -804,12 +945,10 @@ export function island(root, send, host, world, now) {
         }
         if (action === 2) {
           if (girl) {
-            x = 0;
-            y = 0.55;
-            z = 0.285;
-            rz = side * 0.27;
             x = side * 0.58;
             y = 0.66;
+            z = 0.285;
+            rz = side * 0.27;
             ry = 0;
             ax = 1.03;
           } else {
@@ -829,27 +968,59 @@ export function island(root, send, host, world, now) {
           rz = -s * 0.17;
           ax = 1.04;
         }
+      } else if (holding) {
+        x = s * 0.48;
+        ry = 0;
       }
-      a.position.set(
-        x,
-        y + 0.018 * sin(t * 3 + i) + (walking ? 0.06 * Math.abs(sin(walk)) : 0),
-        z,
-      );
+
+      if (together) {
+        pRoot.position.set(
+          couplePos.x + x * cos(coupleYaw) + z * sin(coupleYaw),
+          couplePos.y + y,
+          couplePos.z - x * sin(coupleYaw) + z * cos(coupleYaw),
+        );
+        pRoot.rotation.set(atSwing ? angle : 0, coupleYaw, 0);
+        a.position.set(
+          0,
+          0.018 * sin(t * 3 + i) +
+            activeStride * 0.052 * Math.abs(sin(activeWalk)),
+          0,
+        );
+      } else {
+        pRoot.rotation.set(
+          0,
+          atDance && !isWalking && world.dance === 2
+            ? t * 1.4
+            : isWalking || !atDance
+              ? person.heading
+              : 0,
+          0,
+        );
+        a.position.set(
+          x,
+          y +
+            0.018 * sin(t * 3 + i) +
+            activeStride * 0.052 * Math.abs(sin(activeWalk)),
+          z,
+        );
+      }
+
       a.rotation.set(0, ry, action === 2 && girl ? side * 0.9 : 0);
       body.rotation.set(bend, 0, rz);
       head.rotation.z = paired ? -s * 0.15 : 0.036 * sin(t * 1.8);
+      const handHold = holding || action === 1;
       arms.forEach((v, j) => {
         const k = j ? 1 : -1;
         v.rotation.set(
-          -ax + (walking ? k * sin(walk) * 0.42 : 0),
+          -ax + activeStride * k * sin(activeWalk) * 0.42,
           0,
-          k * (action === 1 && i !== j ? 0.47 : az),
+          k * (handHold && i !== j ? 0.47 : az),
         );
         legs[j].rotation.x = atSwing
           ? -1.43
-          : walking
-            ? -k * sin(walk) * 0.6
-            : atDance
+          : activeStride > 0.01
+            ? -activeStride * k * sin(activeWalk) * 0.6
+            : atDance && !isWalking
               ? 0.18 * k * sin(3 * t)
               : 0;
       });
@@ -882,18 +1053,23 @@ export function island(root, send, host, world, now) {
     const ratio = Math.max(1, Math.min(1.56, 0.72 / cam.aspect));
     const framePhoto =
       atGallery && world.inspect && world.photos.length
-        ? frames[world.photo]
+        ? gallery.slots[world.photo]
         : null;
     focus.copy(center);
     focus.y = atSwing ? 2.5 : atGallery ? 2.4 : atDance ? 1.5 : 1.94;
+    const myPos = people[self].root.position;
     if (!lift && !atSwing) {
-      focus.x += world.position[0] * 0.82;
-      focus.z += world.position[1] * 0.82;
+      focus.x = myPos.x;
+      focus.z = myPos.z;
       if (framePhoto) {
-        focus.x = center.x + framePhoto.position.x;
-        focus.y = framePhoto.position.y;
-        focus.z = center.z - 2.45;
+        focus.x = center.x + framePhoto.point.x;
+        focus.y = framePhoto.point.y;
+        focus.z = center.z + framePhoto.point.z;
       }
+    }
+    if (atGallery && !framePhoto) {
+      focus.copy(myPos);
+      focus.y = 1.85;
     }
     aim.lerp(focus, 1 - Math.exp(-dt * 5));
     const viewDistance =
@@ -908,17 +1084,25 @@ export function island(root, send, host, world, now) {
               : 7.8) *
         ratio +
       lift * 4;
-    pose.distance += (viewDistance - pose.distance) * (1 - Math.exp(-dt * 5));
+    const desired = atGallery
+      ? framePhoto
+        ? Math.max(4.85, 3.57 / cam.aspect)
+        : cam.aspect < 0.8
+          ? 6.15
+          : 5.4
+      : viewDistance;
+    pose.distance += (desired - pose.distance) * (1 - Math.exp(-dt * 5));
     const distance = pose.distance;
     const elevation =
       (atSwing ? 0.025 : atGallery ? 0.1 : 0.165) + pose.pitch + lift * 0.63;
+    const yaw = framePhoto ? framePhoto.yaw : pose.yaw;
     cam.position
       .copy(aim)
       .add(
         new T.Vector3(
-          sin(pose.yaw) * cos(elevation),
+          sin(yaw) * cos(elevation),
           sin(elevation),
-          cos(pose.yaw) * cos(elevation),
+          cos(yaw) * cos(elevation),
         ).multiplyScalar(distance),
       );
     // Clip scenery between the lens and the occupied stage during close-ups.
@@ -928,12 +1112,13 @@ export function island(root, send, host, world, now) {
         (framePhoto ? 2.1 : atSwing ? 4.2 : atDance ? 5.6 : 3.55) -
         lift * 14,
     );
+    if (atGallery)
+      cam.near = Math.max(0.1, distance - (framePhoto ? 1.45 : 2.0));
     cam.updateProjectionMatrix();
     cam.lookAt(aim);
     sky.position.copy(cam.position);
-    flies.position.copy(center);
-    flies.position.y = 0.5 * sin(t);
-    warm.position.copy(duo.position);
+    flies.position.set(myPos.x, 0.5 * sin(t), myPos.z);
+    warm.position.copy(people[self].root.position);
     warm.position.y += 2;
     warm.position.z += 1;
     sea.material.uniforms.time.value = t;
@@ -942,7 +1127,20 @@ export function island(root, send, host, world, now) {
   frame = requestAnimationFrame(animate);
   return {
     update,
+    stop,
     dispose() {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", reset);
+      document.removeEventListener("visibilitychange", reset);
+      if (stick)
+        stick.onpointerdown =
+          stick.onpointermove =
+          stick.onlostpointercapture =
+          stick.onpointercancel =
+          stick.onpointerup =
+            null;
+      gallery.dispose();
       disposed = true;
       cancelAnimationFrame(frame);
       observer.disconnect();

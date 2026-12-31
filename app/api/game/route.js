@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { NextResponse } from "next/server";
 import { v2 as cloud } from "cloudinary";
 import { readFile, writeFile, unlink } from "node:fs/promises";
@@ -56,9 +57,19 @@ export async function GET(req) {
         )
       : null;
     if (data) check(data.ok, "Could not open memory");
-    return new Response(data ? data.body : await readFile(dir + "/" + m.id), {
-      headers: { ...headers, "Content-Type": m.mime },
-    });
+    const original = data ? data.body : await readFile(dir + "/" + m.id);
+    const legacy = m.kind === "image" && m.mime !== "image/webp";
+    return new Response(
+      legacy
+        ? await sharp(data ? Buffer.from(await data.arrayBuffer()) : original)
+            .rotate()
+            .webp({ quality: 82 })
+            .toBuffer()
+        : original,
+      {
+        headers: { ...headers, "Content-Type": legacy ? "image/webp" : m.mime },
+      },
+    );
   } catch (e) {
     return failure(e);
   }
@@ -76,16 +87,38 @@ export async function POST(req) {
       check(
         file?.size > 0 &&
           file.size < 4000000 &&
-          (audio || file.type === "image/jpeg"),
-        "Use a JPEG or MP3 under 4 MB",
+          (audio ||
+            ["image/webp", "image/jpeg", "image/png"].includes(file.type)),
+        "Use a WebP, JPEG, PNG or MP3 under 4 MB",
       );
       check(audio || w.photos.length < 15, "Gallery full");
-      const bytes = Buffer.from(await file.arrayBuffer());
-      check(audio || bytes.readUInt16BE(0) === 65496);
+      let bytes = Buffer.from(await file.arrayBuffer());
+      if (!audio) {
+        try {
+          const input = sharp(bytes, { limitInputPixels: 24000000 });
+          const info = await input.metadata();
+          check(
+            ["webp", "png", "jpeg"].includes(info.format) && !(info.pages > 1),
+          );
+          if (
+            info.format !== "webp" ||
+            info.width > 1440 ||
+            info.height > 1440 ||
+            info.exif
+          )
+            bytes = await input
+              .rotate()
+              .resize(1440, 1440, { fit: "inside", withoutEnlargement: true })
+              .webp({ quality: 82 })
+              .toBuffer();
+        } catch {
+          check(false, "Unsupported or damaged photo");
+        }
+      }
       const m = {
         id: token(),
         kind: audio ? "video" : "image",
-        mime: file.type,
+        mime: audio ? file.type : "image/webp",
         remote: !!process.env.CLOUDINARY_URL,
       };
       if (m.remote) {
@@ -96,7 +129,7 @@ export async function POST(req) {
                 public_id: "midnight/" + m.id,
                 type: "authenticated",
                 resource_type: m.kind,
-                allowed_formats: [audio ? "mp3" : "jpg", "jpeg"],
+                allowed_formats: [audio ? "mp3" : "webp"],
               },
               (e, r) => (e ? fail(e) : ok(r)),
             )
